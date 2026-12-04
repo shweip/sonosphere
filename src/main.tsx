@@ -502,7 +502,7 @@ function Footer() {
 }
 
 const masthead =
-  "flex flex-wrap [align-items:end] justify-between gap-x-8 gap-y-5 max-[720px]:gap-[15px] " +
+  "flex flex-wrap items-center justify-between gap-x-8 gap-y-5 max-[720px]:gap-[15px] " +
   "pt-[clamp(32px,5vw,67px)] pb-[26px] border-b border-b-[#fff5]";
 const mastheadLogo = "text-site-sun hover:text-white hover:underline [&_.wordmark]:text-[clamp(2.25rem,6vw,5.25rem)]";
 const cta =
