@@ -15,7 +15,7 @@ function Year({ y, name, ago }: { y: Throwback; name: string; ago: number }) {
       more={`${userUrl(name)}/library?from=${y.from}&to=${y.to}`}
       moreLabel={t("user.scrobbleCount", { count: y.playcount })}
     >
-      <div className="cols even">
+      <div className="cols blast-charts">
         <RankList kind="artist" items={y.topArtists} />
         <TrackList items={y.topTracks} rank={1} count="playcount" />
       </div>
