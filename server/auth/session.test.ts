@@ -9,7 +9,7 @@ type Query = { sql: string; params: unknown[] };
 const baseUser = {
   id: 7,
   username: "member",
-  usernameFont: "default",
+  usernameFont: "default" as const,
   profileAccent: null,
   profileAccentEnd: null,
   usernameNorm: "member",
@@ -21,6 +21,8 @@ const baseUser = {
   about: "",
   country: "",
   profileLinks: "[]",
+  countryCode: "",
+  badgeOrder: [],
   imageId: null,
   bannerId: null,
   hideRecent: false,

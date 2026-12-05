@@ -1,5 +1,5 @@
 import { beforeEach, expect, mock, test } from "bun:test";
-import { sql } from "drizzle-orm";
+import { getTableColumns, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/pg-proxy";
 import { users } from "../db/schema";
 import type { Tx } from "../db/client";
@@ -159,7 +159,9 @@ test("findItem dispatches to the table of the requested type", async () => {
   expect((await repo.findItem("album", 5))?.title).toBe("Album");
   expect(state.queries[0]!.sql).toContain('from "albums"');
 
-  state.rows = [[[7, "member"]]];
+  const member: Partial<typeof users.$inferSelect> = { id: 7, username: "member", badgeOrder: [] };
+  const columns = Object.keys(getTableColumns(users)) as (keyof typeof member)[];
+  state.rows = [[columns.map((column) => member[column] ?? null)]];
   expect((await repo.findItem("user", 7))?.username).toBe("member");
   expect(state.queries[1]!.sql).toContain('from "users"');
 

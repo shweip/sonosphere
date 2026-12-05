@@ -24,6 +24,7 @@ const baseUser = {
   about: "",
   country: "",
   profileLinks: "[]",
+  badgeOrder: [],
   imageId: null,
   bannerId: null,
   hideRecent: false,
