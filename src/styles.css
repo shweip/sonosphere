@@ -680,6 +680,15 @@
     color: var(--muted);
     background: var(--panel);
   }
+  .mascot {
+    height: auto;
+    outline: none;
+  }
+  .state.empty .mascot {
+    display: block;
+    width: 84px;
+    margin: 0 auto 12px;
+  }
   .state.error {
     background: var(--accent-faint);
     color: var(--accent-dark);
@@ -3710,6 +3719,9 @@
     .mpage .side > .section:has(.cardgrid.below .mcard.artist) {
       display: none;
     }
+  }
+  .mpage .state.empty .mascot {
+    display: none;
   }
   .mpage .state.empty {
     background: none;
@@ -10357,6 +10369,9 @@ html[data-profile-shell="custom"] :focus-visible {
     padding-top: 72px;
     padding-bottom: 96px;
     text-align: center;
+  }
+  .not-found .mascot {
+    width: 140px;
   }
   .not-found-code {
     font-size: 120px;

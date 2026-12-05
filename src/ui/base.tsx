@@ -9,6 +9,7 @@ import { ImageWithFallback } from "./image";
 import { t } from "../i18n";
 import { CosmeticAvatar } from "./cosmetics";
 import type { UserAppearance } from "../../shared/username-fonts";
+import sonia from "../../brand/sonia.webp";
 
 export function Art({
   image,
@@ -45,7 +46,12 @@ export function Art({
   return <ImageWithFallback src={src} alt="" className={className} fallback={fallback} />;
 }
 
-export const Empty = ({ children }: { children: ReactNode }) => <div className="state empty">{children}</div>;
+export const Empty = ({ children }: { children: ReactNode }) => (
+  <div className="state empty">
+    <img className="mascot" src={sonia} alt="" width={400} height={519} loading="lazy" />
+    {children}
+  </div>
+);
 export function ErrorBox({ error, onRetry }: { error: ApiError; onRetry?: () => void }) {
   const heading = error.status === 404 ? t("common.nothingHere") : t("common.somethingWrong");
   const message = error.message.replace(/\.$/, "") === heading.replace(/\.$/, "") ? "" : error.message;

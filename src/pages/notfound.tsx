@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { TITLES, useTitle } from "../lib";
 import { Button, SearchField } from "../kit";
 import { t } from "../i18n";
+import sonia from "../../brand/sonia.webp";
 
 export const NotFound = memo(function NotFound() {
   useTitle(TITLES.notFound);
@@ -15,6 +16,7 @@ export const NotFound = memo(function NotFound() {
   };
   return (
     <div className="wrap page not-found">
+      <img className="mascot" src={sonia} alt="" width={400} height={519} />
       <p className="not-found-code font-site-display" aria-hidden="true">
         404
       </p>
