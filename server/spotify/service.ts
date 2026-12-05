@@ -7,7 +7,7 @@ import * as Sentry from "@sentry/bun";
 import * as repo from "./repo";
 import { clearNowPlaying } from "../listening/repo";
 import { seal, unseal } from "../seal";
-import { groupOf, pace, refused, reserve, spent, type Group } from "./quota";
+import { groupOf, pace, quotaSnapshot, refused, reserve, spent, type Group } from "./quota";
 import {
   invalidatePlayback,
   isPlaybackCurrent,
@@ -18,7 +18,14 @@ import {
 } from "./playback";
 import { spotifyFetch, type SpotifyMethod } from "./request";
 import { logger } from "../../shared/log";
-import type { SpotifyLink, SpotifyNow, SpotifyStatus, SpotifySynced } from "../../shared/spotify";
+import type {
+  SpotifyCheck,
+  SpotifyDiagnostics,
+  SpotifyLink,
+  SpotifyNow,
+  SpotifyStatus,
+  SpotifySynced,
+} from "../../shared/spotify";
 
 const log = logger("spotify");
 
@@ -42,7 +49,11 @@ export const validClientId = (id: string) => /^[0-9a-f]{32}$/i.test(id);
 
 /** Spotify said no for good (access revoked, app deleted): the link is marked broken and polling stops. */
 class Revoked extends Error {}
-class Slowed extends Error {}
+class Slowed extends Error {
+  constructor(readonly reason: "cooldown" | "budget" | "rateLimited" = "cooldown") {
+    super(reason);
+  }
+}
 class Unavailable extends Slowed {}
 class Stale extends Error {}
 
@@ -52,6 +63,20 @@ const pausing = new Map<string, number>();
 const restingUntil = (clientId: string, group: Group) => getJson<number>(pauseKey(clientId, group));
 const strikeKey = (clientId: string) => `spotify-strikes:${clientId}`;
 const activeKey = (userId: number) => `spotify-active:${userId}`;
+const WORKER = "spotify:worker-status";
+const checkKey = (link: repo.Link, kind: "recent" | "playing") =>
+  `spotify:check:${kind}:${link.userId}:${link.createdAt}`;
+const saveCheck = (link: repo.Link, kind: "recent" | "playing", check: SpotifyCheck) =>
+  setJson(checkKey(link, kind), check, 7 * 86400_000);
+
+function checkFailure(error: unknown): SpotifyCheck["result"] {
+  if (error instanceof Stale) return "superseded";
+  if (error instanceof Revoked) return "revoked";
+  if (error instanceof Unavailable) return "unavailable";
+  if (error instanceof Slowed) return error.reason;
+  if (error instanceof Error && error.name === "TimeoutError") return "timeout";
+  return "failed";
+}
 
 const MAX_REST = 3600;
 const LINK_LOCK_TTL = 30_000;
@@ -96,11 +121,22 @@ async function slowDown(clientId: string, group: Group, asked: number, reason: s
 }
 
 /** When the next poll is due: sooner while the listener is playing, later as the app's daily allowance runs low. */
-async function nextPoll(link: repo.Link, every: number, idleEvery: number, idleAfter: number): Promise<number> {
+async function nextPoll(
+  link: repo.Link,
+  every: number,
+  idleEvery: number,
+  idleAfter: number,
+  check?: SpotifyCheck
+): Promise<number> {
   const active = await getJson<number>(activeKey(link.userId));
   const base = active !== null && now() - active < idleAfter ? every : idleEvery;
   const jitter = 0.85 + Math.random() * 0.3;
-  return now() + Math.round(base * (await pace(link.clientId, "player")) * jitter);
+  const multiplier = await pace(link.clientId, "player");
+  if (check) {
+    check.baseSeconds = base;
+    check.pace = multiplier;
+  }
+  return now() + Math.round(base * multiplier * jitter);
 }
 
 const markActive = (userId: number) => setJson(activeKey(userId), now(), 3600_000);
@@ -333,7 +369,8 @@ async function request(link: repo.Link, path: string, method: SpotifyMethod = "G
     const init = await authorized(link, force);
     if (force && (await restingUntil(link.clientId, group)) !== null) throw new Slowed();
     reservation = await reserve(link.clientId, group);
-    if (!reservation || pausing.has(key)) throw new Slowed();
+    if (!reservation) throw new Slowed("budget");
+    if (pausing.has(key)) throw new Slowed();
     return init;
   });
   if (!reservation) throw new Slowed();
@@ -353,7 +390,7 @@ async function request(link: repo.Link, path: string, method: SpotifyMethod = "G
     if (pending) pausing.set(key, pending);
     else pausing.delete(key);
   }
-  throw new Slowed();
+  throw new Slowed("rateLimited");
 }
 
 /** Null for "nothing to report" (204). */
@@ -389,9 +426,12 @@ function trackInput(track: unknown): ScrobbleInput | null {
 /** Null means the check did not complete. */
 async function importRecent(link: repo.Link, wait = false): Promise<number | null> {
   const startedAt = Date.now();
+  const check: SpotifyCheck = { at: startedAt, result: "checking", baseSeconds: null, pace: null };
   try {
     // claimed first, so a slow or failing account does not block the queue
-    const recentAt = await nextPoll(link, RECENT_EVERY, IDLE_RECENT_EVERY, QUIET_AFTER);
+    const recentAt = await nextPoll(link, RECENT_EVERY, IDLE_RECENT_EVERY, QUIET_AFTER, check);
+    await saveCheck(link, "recent", check);
+    check.result = "superseded";
     if (!(await repo.updateLink(link, { recentAt }))) return null;
     const { cursor, recentBefore, recentHead, imported } = link;
     let page = "";
@@ -417,7 +457,9 @@ async function importRecent(link: repo.Link, wait = false): Promise<number | nul
     // Keep the old high-water mark until every page in the gap has been covered.
     const more = cursor > 0 && reply.items.length === 50 && oldest > cursor && oldest < (recentBefore ?? Infinity);
     if (!plays.length && !more && recentBefore === null) {
-      return (await repo.updateLink(link, { recentSuccessAt: startedAt })) ? 0 : null;
+      if (!(await repo.updateLink(link, { recentSuccessAt: startedAt }))) return null;
+      check.result = "success";
+      return 0;
     }
     plays.sort((a, b) => a.at - b.at);
     const added = await withLinkLock(
@@ -450,8 +492,10 @@ async function importRecent(link: repo.Link, wait = false): Promise<number | nul
       },
       wait
     );
+    if (added !== null) check.result = "success";
     return added;
   } catch (e) {
+    check.result = checkFailure(e);
     if (!(e instanceof Stale) && (!(e instanceof Slowed) || e instanceof Unavailable)) {
       await repo.updateLink(link, { recentErrorAt: startedAt }).catch((error) => {
         log.error("Could not record Spotify sync failure", { userId: link.userId, error });
@@ -459,6 +503,8 @@ async function importRecent(link: repo.Link, wait = false): Promise<number | nul
     }
     await failed(link, e);
     return null;
+  } finally {
+    await saveCheck(link, "recent", check);
   }
 }
 
@@ -501,8 +547,11 @@ export async function followLocal(userId: number, reply: Json, input: ScrobbleIn
 }
 
 async function mirrorPlaying(link: repo.Link) {
+  const check: SpotifyCheck = { at: Date.now(), result: "checking", baseSeconds: null, pace: null };
   try {
-    const playingAt = await nextPoll(link, PLAYING_EVERY, IDLE_PLAYING_EVERY, IDLE_AFTER);
+    const playingAt = await nextPoll(link, PLAYING_EVERY, IDLE_PLAYING_EVERY, IDLE_AFTER, check);
+    await saveCheck(link, "playing", check);
+    check.result = "superseded";
     if (!(await repo.updateLink(link, { playingAt }))) return;
     const reply = await spotifyGet(link, "/me/player/currently-playing");
     await withLinkLock(link.userId, async () => {
@@ -513,6 +562,7 @@ async function mirrorPlaying(link: repo.Link) {
         // only what Spotify put there: another scrobbler's now playing stays
         const trackId = await takeJson<number>(mirrored);
         if (trackId) await clearNowPlaying(link.userId, trackId);
+        check.result = "success";
         return;
       }
       await markActive(link.userId);
@@ -527,9 +577,13 @@ async function mirrorPlaying(link: repo.Link) {
       }
       const ref = input && (await setNowPlaying(link.userId, input));
       if (ref) await setJson(mirrored, ref.trackId, 3600_000);
+      check.result = "success";
     });
   } catch (e) {
+    check.result = checkFailure(e);
     await failed(link, e);
+  } finally {
+    await saveCheck(link, "playing", check);
   }
 }
 
@@ -632,6 +686,47 @@ export async function status(userId: number, req: Request): Promise<SpotifyStatu
   if (!redirectUri) return { enabled: false };
   const link = await repo.findLink(userId);
   return { enabled: true, redirectUri, link: link && (await view(link)) };
+}
+
+export async function diagnostics(userId: number, banned: boolean): Promise<SpotifyDiagnostics | null> {
+  const link = await repo.findLink(userId);
+  if (!link) return null;
+  const group = async (name: Group) => {
+    const [restUntil, windows] = await Promise.all([
+      restingUntil(link.clientId, name),
+      quotaSnapshot(link.clientId, name),
+    ]);
+    return { restUntil, windows };
+  };
+  const [player, catalogue, lastActive, recent, playing, worker, workerNext] = await Promise.all([
+    group("player"),
+    group("catalogue"),
+    getJson<number>(activeKey(userId)),
+    getJson<SpotifyCheck>(checkKey(link, "recent")),
+    getJson<SpotifyCheck>(checkKey(link, "playing")),
+    getJson<NonNullable<SpotifyDiagnostics["worker"]>>(WORKER),
+    getJson<number>(NEXT_POLL),
+  ]);
+  const at = now();
+  let state: SpotifyDiagnostics["state"] = link.recentAt > at ? "scheduled" : "due";
+  if (player.windows.some((w) => w.used !== null && w.budget !== null && w.used >= w.budget)) state = "budget";
+  if (player.restUntil && player.restUntil > at) state = "cooldown";
+  if (link.broken) state = "broken";
+  if (banned) state = "banned";
+  return {
+    capturedAt: at,
+    state,
+    recentDue: link.recentAt || null,
+    playingDue: link.playingAt || null,
+    lastActive,
+    lastSuccess: link.recentSuccessAt,
+    lastImport: link.importedAt,
+    worker,
+    workerNext,
+    checks: { recent, playing },
+    quotas: { player, catalogue },
+    paging: link.recentBefore !== null,
+  };
 }
 
 /** Imports now instead of waiting for the next round. */
@@ -763,14 +858,21 @@ async function pollSpotify(): Promise<number> {
   const next = await exclusive("spotify", 5 * 60_000, async () => {
     const upcoming = await getJson<number>(NEXT_POLL);
     if (upcoming !== null && upcoming > Date.now()) return upcoming;
-    await eachLink(await repo.playingDue(now(), 50), mirrorPlaying);
-    await eachLink(await repo.dueLinks(now(), 25), importRecent);
-    await repo.dropStalePending(now() - PENDING_FOR);
-    const due = await repo.nextPollAt();
-    const at = Date.now();
-    const delay = due === null ? MAX_POLL_MS : Math.max(MIN_POLL_MS, Math.min(MAX_POLL_MS, (due + 1) * 1000 - at));
-    await setJson(NEXT_POLL, at + delay, delay);
-    return at + delay;
+    await setJson(WORKER, { at: now(), state: "running" }, 86400_000);
+    try {
+      await eachLink(await repo.playingDue(now(), 50), mirrorPlaying);
+      await eachLink(await repo.dueLinks(now(), 25), importRecent);
+      await repo.dropStalePending(now() - PENDING_FOR);
+      const due = await repo.nextPollAt();
+      const at = Date.now();
+      const delay = due === null ? MAX_POLL_MS : Math.max(MIN_POLL_MS, Math.min(MAX_POLL_MS, (due + 1) * 1000 - at));
+      await setJson(NEXT_POLL, at + delay, delay);
+      await setJson(WORKER, { at: now(), state: "complete" }, 86400_000);
+      return at + delay;
+    } catch (error) {
+      await setJson(WORKER, { at: now(), state: "failed" }, 86400_000);
+      throw error;
+    }
   });
   return next ?? Date.now() + MIN_POLL_MS;
 }

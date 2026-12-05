@@ -12,6 +12,7 @@ import {
   type Ref,
 } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
+import { SpotifyDiagnostics } from "./spotify-diagnostics";
 import { Button, Input, Select, useConfirm } from "../../kit";
 import { CopyField, selectContents } from "../../ui/copy-field";
 import { ago, api, copyText, date, num, useApi, type Ok } from "../../lib";
@@ -409,6 +410,7 @@ function SpotifySettings() {
       {l.lastImport && (
         <p className="muted small">{t("settings.spotifyLastImport", { ago: ago(l.lastImport), count: l.imported })}</p>
       )}
+      <SpotifyDiagnostics key={l.connectedAt} />
       {l.broken ? (
         <p className="form-error">{l.broken}</p>
       ) : (

@@ -30,6 +30,7 @@ mock.module("../seal", () => ({ seal: () => "", unseal: () => "" }));
 mock.module("./quota", () => ({
   groupOf: () => "",
   pace: async () => {},
+  quotaSnapshot: async () => [],
   refused: async () => {},
   reserve: async () => null,
   spent: async () => {},

@@ -4,6 +4,7 @@
 import { bump, exclusive, getJson, reserveCounters, setJson, tryBump, tryGetJson } from "../kv";
 import { now } from "../util";
 import { logger } from "../../shared/log";
+import type { SpotifyQuota } from "../../shared/spotify";
 
 export type Group = "player" | "catalogue";
 type Window = "burst" | "day";
@@ -158,4 +159,24 @@ export async function pace(clientId: string, group: Group): Promise<number> {
   const elapsed = Math.max(60, now() % LENGTH.day);
   const remaining = LENGTH.day - (now() % LENGTH.day);
   return Math.min(MAX_PACE, Math.max(1, ((used / elapsed) * remaining) / left));
+}
+
+export async function quotaSnapshot(clientId: string, group: Group): Promise<SpotifyQuota[]> {
+  const at = now();
+  const snapshot = await tryGetJson<Model>(MODEL);
+  return Promise.all(
+    WINDOWS.map(async (window) => {
+      const { key } = counter(clientId, group, window, at);
+      const usage = await tryGetJson<number>(key);
+      const ceiling = snapshot.ok ? snapshot.value?.[group][window] : undefined;
+      return {
+        window,
+        used: usage.ok ? (usage.value ?? 0) : null,
+        ceiling: ceiling?.limit ?? null,
+        budget: ceiling?.limit != null ? cap(ceiling) : null,
+        resetAt: (Math.floor(at / LENGTH[window]) + 1) * LENGTH[window],
+        lastRefusal: ceiling?.strikeAt || null,
+      };
+    })
+  );
 }

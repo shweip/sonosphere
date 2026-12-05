@@ -55,6 +55,10 @@ mock.module("./service", () => ({
     return { token: "provider-token", expiresAt: 123 };
   },
   playingNow: async () => ({ connected: false, playing: null }),
+  diagnostics: async (userId: number) => {
+    state.calls.push(`diagnostics:${userId}`);
+    return { state: "scheduled" };
+  },
   seek: async () => false,
   syncNow: async () => null,
   disconnect: async (userId: number) => {
@@ -89,6 +93,17 @@ const protectedRoutes = [
   { method: "GET", path: "/api/spotify/callback?state=state&code=code" },
   { method: "DELETE", path: "/api/spotify" },
 ] as const;
+
+test("Spotify diagnostics are available to a regular user and require a session", async () => {
+  state.actor = member;
+  const path = "/api/spotify/diagnostics?userId=1";
+  const response = await request(path);
+  expect(response.status).toBe(200);
+  expect(state.calls).toEqual(["diagnostics:7"]);
+  state.user = state.actor = null;
+  expect((await request(path)).status).toBe(401);
+  expect(state.calls).toEqual(["diagnostics:7"]);
+});
 
 for (const route of protectedRoutes) {
   test(`${route.method} ${route.path} rejects impersonated credential access`, async () => {

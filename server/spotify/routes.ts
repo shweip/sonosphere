@@ -4,6 +4,7 @@ import { clean } from "../util";
 import * as spotify from "./service";
 import type {
   SpotifyConnect,
+  SpotifyDiagnostics,
   SpotifyNow,
   SpotifyPlayerToken,
   SpotifyStatus,
@@ -16,6 +17,10 @@ const redirect = (location: string) =>
   new Response(null, { status: 302, headers: { Location: location, "Cache-Control": "no-store" } });
 
 router.get<SpotifyStatus>("/api/spotify", (c) => spotify.status(need(c).id, c.req));
+router.get<SpotifyDiagnostics>("/api/spotify/diagnostics", async (c) => {
+  const user = need(c);
+  return (await spotify.diagnostics(user.id, user.banned)) ?? fail(404, "spotifyNotConnected");
+});
 
 router.post<SpotifyConnect>("/api/spotify/connect", async (c) => {
   const u = owner(c);
