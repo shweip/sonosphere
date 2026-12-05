@@ -70,6 +70,7 @@ test("a missing wiki invites the reader to start it", () => {
 test("a short wiki links straight to the full page", () => {
   const $ = render(<WikiSummary wiki={{ content: "Made in **Sheffield**." }} to="/wiki" flush />);
   expect($("p").text()).toContain("Made in Sheffield.");
+  expect($("p strong").text()).toBe("Sheffield");
   expect($("p").text()).toContain("View wiki");
   expect($("p").attr("class")).toContain("m-0");
 });

@@ -217,6 +217,40 @@ export function plainMd(text: string): string {
   return plain;
 }
 
+const inlineText = (n: Inline): string =>
+  n.t === "text" || n.t === "code" ? n.s : n.t === "auto" ? n.url : n.kids.map(inlineText).join("");
+
+/** Keeps the first `chars` characters of text, splitting a node where the count runs out. */
+function clip(list: Inline[], chars: number): Inline[] {
+  const out: Inline[] = [];
+  let left = chars;
+  for (const n of list) {
+    if (left <= 0) break;
+    const size = inlineText(n).length;
+    if (size <= left) out.push(n);
+    else if (n.t === "text" || n.t === "code") out.push({ ...n, s: n.s.slice(0, left) });
+    else if (n.t !== "auto") out.push({ ...n, kids: clip(n.kids, left) });
+    left -= size;
+  }
+  return out;
+}
+
+/** The first `max` characters as one paragraph's worth of inline markup, cut at a word. */
+export function excerptMd(text: string, max: number): { body: ReactNode[]; cut: boolean } {
+  const list: Inline[] = [];
+  for (const l of String(text || "")
+    .replace(/\r\n?/g, "\n")
+    .split("\n")
+    .map(line)) {
+    if (l.kind === "blank") continue;
+    if (list.length) list.push({ t: "text", s: " " });
+    list.push(...inline(l.text));
+  }
+  const plain = list.map(inlineText).join("");
+  if (plain.length <= max) return { body: nodes(list), cut: false };
+  return { body: nodes(clip(list, plain.slice(0, max).replace(/\s+\S*$/, "").length)), cut: true };
+}
+
 const Editor = lazy(() => import("./md-editor"));
 
 export function MdEditor(props: ComponentProps<typeof Editor>) {

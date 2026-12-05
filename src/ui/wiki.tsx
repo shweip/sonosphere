@@ -2,7 +2,7 @@ import { RightIcon } from "../icons";
 import { useState, type FormEvent } from "react";
 import { t, tx } from "../i18n";
 import { Button, useConfirm } from "../kit";
-import { Markdown, MdEditor, plainMd } from "../md";
+import { excerptMd, Markdown, MdEditor } from "../md";
 import { Link } from "react-router-dom";
 import { api, date, qs, useApi, useAuth, userUrl, type ApiError } from "../lib";
 import { Empty, Async, useAction } from "./base";
@@ -30,16 +30,13 @@ export function WikiSummary({
         </Link>
       </p>
     );
-  const plain = plainMd(wiki.content)
-    .replace(/\n{2,}/g, "\n\n")
-    .trim();
-  const short = plain.length > 420;
-  const text = short ? plain.slice(0, 420).replace(/\s+\S*$/, "") + "… " : plain + " ";
+  const { body, cut } = excerptMd(wiki.content, 420);
   return (
     <p className={`max-w-[72ch] leading-[1.6] ${flush ? "m-0" : "mb-[26px]"}`}>
-      {text}
+      {body}
+      {cut ? "… " : " "}
       <Link to={to}>
-        {short ? t("music.readMore") : t("music.viewWiki")} <RightIcon />
+        {cut ? t("music.readMore") : t("music.viewWiki")} <RightIcon />
       </Link>
     </p>
   );
