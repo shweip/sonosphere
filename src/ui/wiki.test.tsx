@@ -1,4 +1,5 @@
 import "../test-i18n";
+import "../test-markdown";
 import { expect, mock, test } from "bun:test";
 import { load } from "cheerio";
 import { renderToStaticMarkup } from "react-dom/server";

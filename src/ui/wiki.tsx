@@ -30,10 +30,10 @@ export function WikiSummary({
         </Link>
       </p>
     );
-  const { body, cut } = excerptMd(wiki.content, 420);
+  const { html, cut } = excerptMd(wiki.content, 420);
   return (
     <p className={`max-w-[72ch] leading-[1.6] ${flush ? "m-0" : "mb-[26px]"}`}>
-      {body}
+      <span dangerouslySetInnerHTML={{ __html: html }} />
       {cut ? "… " : " "}
       <Link to={to}>
         {cut ? t("music.readMore") : t("music.viewWiki")} <RightIcon />

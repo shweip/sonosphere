@@ -1,3 +1,4 @@
+import "./test-markdown";
 import { expect, test } from "bun:test";
 import { load } from "cheerio";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -18,8 +19,8 @@ test("About me typography supports aligned headings, font names, and resets", ()
   expect($("p > span > span").attr("style")).toContain("Font_HONEB___");
   expect($("p strong").text()).toBe("Hello");
   expect($("p").text()).toBe("HelloMeow");
-  expect(render("[font=Unknown]Hello", { typography: true }).text()).toBe("[font=Unknown]Hello");
-  expect(render("[align=right]Hello").text()).toBe("[align=right]Hello");
+  expect(render("[font=Unknown]Hello", { typography: true }).text().trim()).toBe("[font=Unknown]Hello");
+  expect(render("[align=right]Hello").text().trim()).toBe("[align=right]Hello");
 });
 
 test("renders headings, paragraphs, quotes and lists", () => {
@@ -27,7 +28,7 @@ test("renders headings, paragraphs, quotes and lists", () => {
   expect($("h2").text()).toBe("One");
   expect($("p").first().text()).toBe("Twolines");
   expect($("p").first().find("br").length).toBe(1);
-  expect($("blockquote").text()).toBe("quoted");
+  expect($("blockquote").text().trim()).toBe("quoted");
   expect(
     $("ul li")
       .map((_, li) => $(li).text())
@@ -83,7 +84,7 @@ test("renders uploaded images and warns about external ones", () => {
 
   const external = render("![Remote](https://example.com/image.png)", { images: true });
   expect(external("img").length).toBe(0);
-  expect(external.text()).toBe(t("common.mdUploadToDisplay", { alt: "Remote" }));
+  expect(external.text().trim()).toBe(t("common.mdUploadToDisplay", { alt: "Remote" }));
 });
 
 test("renders normal markdown alongside image parts", () => {
@@ -92,21 +93,45 @@ test("renders normal markdown alongside image parts", () => {
   expect($("img").length).toBe(1);
 });
 
+test("keeps the syntax it has always had, and shows look-alikes as typed", () => {
+  const $ = render(
+    "• dot\n• list\n\n#### four\n\n<b>tag</b> ~one~ www.example.com\n\n| a | b |\n|---|---|\n\n    indented\n\n[1]: https://example.com"
+  );
+  expect(
+    $("ul li")
+      .map((_, li) => $(li).text())
+      .get()
+  ).toEqual(["dot", "list"]);
+  expect($("h2, h3, h4, h5, b, s, table, pre, hr").length).toBe(0);
+  expect($.text()).toContain("#### four");
+  expect($.text()).toContain("<b>tag</b> ~one~ www.example.com");
+  expect($.text()).toContain("| a | b |");
+  expect($.text()).toContain("[1]: example.com");
+  expect($("a").length).toBe(1);
+});
+
+test("strips unsafe links and attributes", () => {
+  const $ = render("[x](javascript:alert(1)) [y](https://ok.example)");
+  expect($("a").first().attr("href")).toBeUndefined();
+  expect($("a").last().attr("href")).toBe("https://ok.example");
+  expect($("script, [onerror]").length).toBe(0);
+});
+
 test("plainMd removes markup for previews", () => {
   expect(plainMd("Hello **world** and `code`")).toBe("Hello world and code");
   expect(plainMd("[Link](https://example.com) https://bare.example")).toBe("Link https://bare.example");
-  expect(plainMd("# Heading\n> quote\n- item\n\nParagraph")).toBe("Heading\nquote\nitem\n\nParagraph");
+  expect(plainMd("# Heading\n> quote\n- item\n\nParagraph")).toBe("Heading\nquote\nitem\nParagraph");
   expect(plainMd("**unclosed")).toBe("**unclosed");
   expect(plainMd("")).toBe("");
   expect(plainMd(undefined as never)).toBe("");
 });
 
 test("excerptMd keeps inline styles and joins lines into one paragraph", () => {
-  const { body, cut } = excerptMd(
+  const { html, cut } = excerptMd(
     "**DONDA**, founded by **Ye**.\n\n# History\n- *Named* after [Donda](https://example.com)",
     200
   );
-  const $ = load(renderToStaticMarkup(<p>{body}</p>));
+  const $ = load(`<p>${html}</p>`);
   expect(cut).toBe(false);
   expect(
     $("strong")
@@ -120,8 +145,8 @@ test("excerptMd keeps inline styles and joins lines into one paragraph", () => {
 });
 
 test("excerptMd cuts at a word, even inside a styled run", () => {
-  const { body, cut } = excerptMd("Intro **bold words that run on** after", 18);
-  const $ = load(renderToStaticMarkup(<p>{body}</p>));
+  const { html, cut } = excerptMd("Intro **bold words that run on** after", 18);
+  const $ = load(`<p>${html}</p>`);
   expect(cut).toBe(true);
   expect($("p").text()).toBe("Intro bold words");
   expect($("strong").text()).toBe("bold words");

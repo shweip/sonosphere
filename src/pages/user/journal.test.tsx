@@ -1,3 +1,4 @@
+import "../../test-markdown";
 import { expect, test } from "bun:test";
 import type { JournalList, JournalPost as JournalPostData } from "../../../shared/journals";
 import { installBrowserStubs, renderPage, resetTitles, setApi, setApiError, setAuth, titles } from "../test-utils";
