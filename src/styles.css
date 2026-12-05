@@ -57,6 +57,7 @@
     box-sizing: border-box;
   }
   html {
+    --site-header-height: 54px;
     -webkit-text-size-adjust: 100%;
   }
   body {
@@ -206,7 +207,7 @@
     display: flex;
     align-items: center;
     gap: 20px;
-    height: 58px;
+    height: var(--site-header-height);
   }
   .logo {
     display: flex;
@@ -1770,7 +1771,6 @@
     background: var(--black);
   }
   .site-header .wrap {
-    height: 54px;
     gap: 8px;
   }
   .logo,
@@ -2234,7 +2234,6 @@
   }
   @media (max-width: 900px) {
     .site-header .wrap {
-      height: 54px;
       flex-wrap: nowrap;
       padding-top: 0;
       padding-bottom: 0;
@@ -3257,7 +3256,7 @@
   /* below this width the alerts and the player no longer fit side by side, so alerts drop in from the top */
   @media (max-width: 767px) {
     .hud {
-      top: 12px;
+      top: calc(var(--site-header-height) + 12px);
       bottom: auto;
       inset-inline: 12px;
       width: auto;
