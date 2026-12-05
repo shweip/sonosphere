@@ -31,6 +31,7 @@ mock.module("./quota", () => ({
   groupOf: () => "",
   pace: async () => {},
   quotaSnapshot: async () => [],
+  QuotaStoreUnavailable: class extends Error {},
   refused: async () => {},
   reserve: async () => null,
   spent: async () => {},

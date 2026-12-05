@@ -328,6 +328,8 @@ export default {
   spotifyDebugResult_success: "Completed",
   spotifyDebugResult_cooldown: "Skipped during Spotify cooldown",
   spotifyDebugResult_budget: "No request budget slot available",
+  spotifyDebugResult_quotaStoreUnavailable:
+    "Sonosphere could not read or reserve quota; no request was sent to Spotify",
   spotifyDebugResult_rateLimited: "Spotify returned HTTP 429",
   spotifyDebugResult_unavailable: "Spotify returned a server error",
   spotifyDebugResult_revoked: "Spotify refused access",

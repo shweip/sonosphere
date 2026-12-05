@@ -13,7 +13,8 @@ mock.module("../kv", () => ({
   exclusive: async <T>(_name: string, _ttl: number, fn: () => Promise<T>) => fn(),
   getJson: async (key: string) => state.kv.get(key) ?? null,
   getManyJson: async () => [],
-  reserveCounters: async () => true,
+  tryReserveCounters: async () => [1, 0, 0],
+  readCounter: async () => 0,
   setJson: async (key: string, value: unknown) => {
     state.kv.set(key, structuredClone(value));
   },

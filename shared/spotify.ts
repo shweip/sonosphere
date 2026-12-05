@@ -21,6 +21,7 @@ export type SpotifyCheckResult =
   | "success"
   | "cooldown"
   | "budget"
+  | "quotaStoreUnavailable"
   | "rateLimited"
   | "unavailable"
   | "revoked"

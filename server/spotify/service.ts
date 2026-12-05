@@ -7,7 +7,7 @@ import * as Sentry from "@sentry/bun";
 import * as repo from "./repo";
 import { clearNowPlaying } from "../listening/repo";
 import { seal, unseal } from "../seal";
-import { groupOf, pace, quotaSnapshot, refused, reserve, spent, type Group } from "./quota";
+import { groupOf, pace, quotaSnapshot, QuotaStoreUnavailable, refused, reserve, spent, type Group } from "./quota";
 import {
   invalidatePlayback,
   isPlaybackCurrent,
@@ -70,6 +70,7 @@ const saveCheck = (link: repo.Link, kind: "recent" | "playing", check: SpotifyCh
   setJson(checkKey(link, kind), check, 7 * 86400_000);
 
 function checkFailure(error: unknown): SpotifyCheck["result"] {
+  if (error instanceof QuotaStoreUnavailable) return "quotaStoreUnavailable";
   if (error instanceof Stale) return "superseded";
   if (error instanceof Revoked) return "revoked";
   if (error instanceof Unavailable) return "unavailable";

@@ -1,7 +1,7 @@
 // Spotify doesn't publish its limits and changes them without notice, so they are learned from every connected app at
 // once: a 429 lowers the shared ceiling for that window to below where the app was refused, and apps working up against
 // a ceiling for a while without one raise it again.
-import { bump, exclusive, getJson, reserveCounters, setJson, tryBump, tryGetJson } from "../kv";
+import { bump, exclusive, getJson, readCounter, setJson, tryBump, tryGetJson, tryReserveCounters } from "../kv";
 import { now } from "../util";
 import { logger } from "../../shared/log";
 import type { SpotifyQuota } from "../../shared/spotify";
@@ -52,12 +52,16 @@ type CachedBatch = { until: number; ready: Promise<Batch | null> };
 const batches = new Map<string, CachedBatch>();
 const batchKey = (clientId: string, group: Group) => `${group}:${clientId}`;
 
+export class QuotaStoreUnavailable extends Error {}
+
 async function reserveBatch(clientId: string, group: Group, at: number): Promise<Batch | null> {
   const { value, ok } = await tryGetJson<Model>(MODEL);
-  if (!ok) return null;
+  if (!ok) throw new QuotaStoreUnavailable();
   const ceilings = value?.[group] ?? { burst: blank(), day: blank() };
   const counters = WINDOWS.map((w) => ({ ...counter(clientId, group, w, at), limit: cap(ceilings[w]) }));
-  const [left, burst, day] = await reserveCounters(counters, BATCH);
+  const reserved = await tryReserveCounters(counters, BATCH);
+  if (!reserved) throw new QuotaStoreUnavailable();
+  const [left, burst, day] = reserved;
   if (!left || burst === undefined || day === undefined) return null;
   return { left, used: { burst, day }, ceilings };
 }
@@ -65,7 +69,7 @@ async function reserveBatch(clientId: string, group: Group, at: number): Promise
 async function releaseUnused(clientId: string, group: Group, at: number, entry: CachedBatch): Promise<void> {
   const key = batchKey(clientId, group);
   if (batches.get(key) === entry) batches.delete(key);
-  const batch = await entry.ready;
+  const batch = await entry.ready.catch(() => null);
   if (!batch?.left) return;
   await Promise.all(
     WINDOWS.map((w) => {
@@ -167,11 +171,11 @@ export async function quotaSnapshot(clientId: string, group: Group): Promise<Spo
   return Promise.all(
     WINDOWS.map(async (window) => {
       const { key } = counter(clientId, group, window, at);
-      const usage = await tryGetJson<number>(key);
+      const used = await readCounter(key);
       const ceiling = snapshot.ok ? snapshot.value?.[group][window] : undefined;
       return {
         window,
-        used: usage.ok ? (usage.value ?? 0) : null,
+        used,
         ceiling: ceiling?.limit ?? null,
         budget: ceiling?.limit != null ? cap(ceiling) : null,
         resetAt: (Math.floor(at / LENGTH[window]) + 1) * LENGTH[window],

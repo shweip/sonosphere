@@ -223,6 +223,21 @@ export async function bump(key: string, by: number, ttlMs: number): Promise<numb
   return (await tryBump(key, by, ttlMs)) ?? bumpLocal(key, by, ttlMs);
 }
 
+/** Reads a counter without creating it or changing its expiry. Null means the shared store failed. */
+export async function readCounter(key: string): Promise<number | null> {
+  if (!client) {
+    const entry = memCounts.get(key);
+    return entry && entry.until > Date.now() ? entry.n : 0;
+  }
+  if (ready) await ready;
+  try {
+    return Number((await client.get(PREFIX + "n:" + key)) ?? 0);
+  } catch (error) {
+    warn(error);
+    return null;
+  }
+}
+
 type CounterLimit = { key: string; ttlMs: number; limit: number };
 
 const RESERVE = `
