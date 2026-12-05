@@ -283,6 +283,8 @@ export default {
   scrobbleUndoConflict: "Undo would conflict with later changes to your scrobbles.",
   tooManyScrobblesFromWebsite: "Too many scrobbles from the website this hour. Try again later.",
   tooManyScrobblesPerRequest: "At most 5000 scrobbles per request",
+  scrobblingPaused: "Scrobbling is paused",
+  pickPauseLength: "Pick how long to pause scrobbling for.",
   artistTrackRequired: "Artist and track are required",
   pickLeastOneScrobble: "Pick at least one scrobble",
   chooseWhatRemoveScrobbles: "Choose what to remove scrobbles of",

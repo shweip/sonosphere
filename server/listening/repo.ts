@@ -1080,6 +1080,15 @@ export async function clearNowPlaying(userId: number, trackId?: number): Promise
   if (removed.length) listeningChanged(userId, "nowplaying");
 }
 
+export async function scrobblesPausedUntil(userId: number): Promise<number | null> {
+  const [row] = await db.select({ until: users.scrobblesPausedUntil }).from(users).where(eq(users.id, userId));
+  return row?.until ?? null;
+}
+
+export async function pauseScrobbles(userId: number, until: number | null): Promise<void> {
+  await db.update(users).set({ scrobblesPausedUntil: until }).where(eq(users.id, userId));
+}
+
 type NewScrobble = TrackNames & { playedAt: number };
 type Filed = TrackRef & { id: number | null; inserted: boolean };
 

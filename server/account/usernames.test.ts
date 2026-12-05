@@ -26,6 +26,7 @@ const baseUser = {
   bannerId: null,
   hideRecent: false,
   privateListening: false,
+  scrobblesPausedUntil: null,
   shoutsEnabled: true,
   showCosmetics: true,
   useProfileTheme: false,

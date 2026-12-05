@@ -10,6 +10,7 @@ import {
   importJobs,
   listeningSuspicion,
   lovedTracks,
+  nowPlaying,
   relayMirrors,
   scrobbles,
   sessions,
@@ -279,6 +280,31 @@ describe.skipIf(!testUrl)("listening regressions with migrated PostgreSQL", () =
     expect(await charge(`love:${user.id}`, 300, 300, 3600)).toBe(0);
     await expect(repo.setLoved(user.id, imported.trackId!, true)).rejects.toMatchObject({ status: 429 });
     expect(await db.select().from(lovedTracks).where(eq(lovedTracks.userId, user.id))).toEqual([]);
+  });
+
+  test("a scrobbling pause refuses live plays and now playing, keeps imports, and ends on time", async () => {
+    const user = await listener("pause");
+    const play = { ...song, track: `Paused ${runId}`, timestamp: AT };
+    const pause = (body: unknown) => user.request("/api/me/scrobble-pause", "POST", body);
+    await json(await pause({ pause: "forever" }), 400);
+    expect(await json(await pause({ pause: "untilResumed" }))).toEqual({ scrobblesPausedUntil: 0 });
+
+    expect((await service.scrobbleMany(user.id, [play], "api:fixture"))[0]).toMatchObject({
+      accepted: false,
+      reason: "Scrobbling is paused",
+    });
+    await json(await user.request("/api/nowplaying", "POST", play));
+    expect(await db.select().from(nowPlaying).where(eq(nowPlaying.userId, user.id))).toEqual([]);
+    expect((await service.scrobbleMany(user.id, [play], "import"))[0].accepted).toBe(true);
+
+    const timed = await json<{ scrobblesPausedUntil: number }>(await pause({ pause: "hour" }));
+    expect(timed.scrobblesPausedUntil).toBeGreaterThan(now() + 3590);
+    await repo.pauseScrobbles(user.id, now() - 1);
+    const later = { ...play, timestamp: AT + 300 };
+    expect((await service.scrobbleMany(user.id, [later], "api:fixture"))[0].accepted).toBe(true);
+
+    expect(await json(await pause({ pause: null }))).toEqual({ scrobblesPausedUntil: null });
+    expect((await tallies(user.id)).track).toEqual([expect.objectContaining({ plays: 2 })]);
   });
 
   test("returns ranked recommendation albums for an artist with listens", async () => {

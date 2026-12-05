@@ -19,6 +19,8 @@ export type Me = UserAppearance & {
   banner: string | null;
   hideRecent: boolean;
   privateListening: boolean;
+  /** Unix seconds, 0 until turned back on, null when scrobbling. */
+  scrobblesPausedUntil: number | null;
   shoutsEnabled: boolean;
   notifyPopups: boolean;
   registeredAt: number;

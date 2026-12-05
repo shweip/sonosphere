@@ -1,9 +1,10 @@
+import { invalidateSessionViewer } from "../auth/session";
 import { requireItem, requireTrack } from "../catalog/service";
 import { need } from "../guards";
 import { bad, int, missing, oneOf, Router, throttle, type Ctx } from "../http";
 import { requestLocale } from "../i18n";
 import { listeningChanged } from "../realtime";
-import { clean } from "../util";
+import { clean, now } from "../util";
 import * as repo from "./repo";
 import { undoReceipt } from "./receipts";
 import { editScrobble, editScrobbles, importLoved, scrobbleMany, setNowPlaying, type ScrobbleInput } from "./service";
@@ -14,8 +15,10 @@ import type {
   LovedImported,
   ScrobbleEdited,
   ScrobbleResponse,
+  ScrobblePause,
   ScrobblesDeleted,
 } from "../../shared/listening";
+import { SCROBBLE_PAUSES } from "../../shared/listening";
 
 export const router = new Router();
 
@@ -53,6 +56,20 @@ router.post<Ok>("/api/nowplaying", async (c) => {
   if (c.body.stop) await repo.clearNowPlaying(u.id);
   else if (!(await setNowPlaying(u.id, c.body))) bad("artistTrackRequired");
   return { ok: true };
+});
+
+const PAUSES = Object.keys(SCROBBLE_PAUSES) as (keyof typeof SCROBBLE_PAUSES)[];
+
+/** `pause` names a length from SCROBBLE_PAUSES, or is null to scrobble again. */
+router.post<ScrobblePause>("/api/me/scrobble-pause", async (c) => {
+  const u = need(c);
+  const pause = c.body.pause === null ? null : (oneOf(c.body.pause, PAUSES) ?? bad("pickPauseLength"));
+  const seconds = pause && SCROBBLE_PAUSES[pause];
+  const until = pause === null ? null : seconds && now() + seconds;
+  await repo.pauseScrobbles(u.id, until);
+  if (until !== null) await repo.clearNowPlaying(u.id);
+  invalidateSessionViewer(u.id);
+  return { scrobblesPausedUntil: until };
 });
 
 router.delete<Ok>("/api/scrobble/:id", async (c) => {

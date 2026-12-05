@@ -1,0 +1,1 @@
+ALTER TABLE "users" ADD COLUMN "scrobbles_paused_until" integer;

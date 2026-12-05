@@ -136,8 +136,9 @@ test("keeps pending and error feedback on the affected unblock row", () => {
       blockedAt: 1700000000,
     })),
   });
-  rowActions.set(1, { busy: true, error: "", note: null, run: async () => {} });
-  rowActions.set(2, {
+  // 0 saves the toggles and 1 pauses scrobbling, so the rows start at 2
+  rowActions.set(2, { busy: true, error: "", note: null, run: async () => {} });
+  rowActions.set(3, {
     busy: false,
     error: "Could not unblock",
     note: <p role="alert">Could not unblock</p>,
@@ -152,4 +153,22 @@ test("keeps pending and error feedback on the affected unblock row", () => {
   expect(rows.eq(1).find('[role="alert"]').text()).toBe("Could not unblock");
   expect(rows.eq(2).find("button").is("[disabled], [aria-disabled='true']")).toBe(false);
   expect(rows.eq(2).find('[role="alert"]').length).toBe(0);
+});
+
+test("offers pause lengths while scrobbling and a way back while paused", () => {
+  const scrobbling = render(makeMe({ scrobblesPausedUntil: null })).text();
+  expect(scrobbling).toContain(t("settings.pauseForHour"));
+  expect(scrobbling).toContain(t("settings.pauseUntilResumed"));
+  expect(scrobbling).not.toContain(t("settings.resumeScrobbling"));
+
+  const forever = render(makeMe({ scrobblesPausedUntil: 0 })).text();
+  expect(forever).toContain(t("settings.scrobblingPaused"));
+  expect(forever).toContain(t("settings.resumeScrobbling"));
+  expect(forever).not.toContain(t("settings.pauseForHour"));
+
+  const until = Math.floor(Date.now() / 1000) + 600;
+  expect(render(makeMe({ scrobblesPausedUntil: until })).text()).toContain(
+    t("settings.scrobblingPausedUntil", { time: lib.dateTime(until) })
+  );
+  expect(render(makeMe({ scrobblesPausedUntil: until - 1200 })).text()).toContain(t("settings.pauseForHour"));
 });
