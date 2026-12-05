@@ -736,6 +736,9 @@
   .docs h2 {
     margin: 26px 0 10px;
   }
+  .docs code {
+    overflow-wrap: anywhere;
+  }
   .docs pre {
     white-space: pre;
   }
