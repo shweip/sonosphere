@@ -44,20 +44,10 @@ function registerFont(selected: (typeof USERNAME_FONTS)[number]) {
   document.head.append(style);
 }
 
-export function ProfileFontText({ font, children }: { font: string; children: React.ReactNode }) {
+/** Loads a profile font once `element` scrolls into view; returns the cleanup. */
+export function loadFontWhenVisible(element: Element, font: string) {
   const selected = USERNAME_FONTS.find((entry) => entry.id === font);
-  const ref = useRef<HTMLSpanElement>(null);
-  useEffect(() => {
-    if (selected?.family && ref.current) return whenNameVisible(ref.current, () => registerFont(selected));
-  }, [selected]);
-  return (
-    <span
-      ref={ref}
-      style={selected?.family ? { fontFamily: `"${selected.family}", var(--font-body, sans-serif)` } : undefined}
-    >
-      {children}
-    </span>
-  );
+  if (selected?.family) return whenNameVisible(element, () => registerFont(selected));
 }
 
 function scrambled(text: string) {

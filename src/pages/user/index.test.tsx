@@ -1,3 +1,4 @@
+import "../../test-markdown";
 import { expect, test } from "bun:test";
 import type { RecentTrack, TopAlbum, TopArtist, TopTrack } from "../../../shared/listening";
 import type { Profile, ProfileDetails } from "../../../shared/users";
