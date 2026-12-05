@@ -5,6 +5,8 @@ export default {
   invalidMessageSearch: "Invalid message search.",
   permissionDenied: "You do not have permission to do this.",
   invalidAccess: "Choose valid roles and permissions.",
+  invalidBadgeOrder:
+    "Your badge order must include each of your current badges exactly once. Reload the page if your badges changed.",
   accessCycle: "Roles cannot inherit from themselves, directly or indirectly.",
   protectedAccess: "Protected ownership and built-in roles cannot be removed here.",
   accessEscalation: "You cannot grant or change access beyond your own permissions.",

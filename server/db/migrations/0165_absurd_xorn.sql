@@ -1,0 +1,1 @@
+ALTER TABLE "users" ADD COLUMN "badge_order" integer[] DEFAULT '{}' NOT NULL;

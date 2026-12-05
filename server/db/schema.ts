@@ -154,6 +154,7 @@ export const users = pgTable(
     country: text().default("").notNull(),
     countryCode: text("country_code").default("").notNull(),
     profileLinks: text("profile_links").default("[]").notNull(),
+    badgeOrder: integer("badge_order").array().default([]).notNull(),
     imageId: text("image_id").references(() => images.id, { onDelete: "set null" }),
     bannerId: text("banner_id").references(() => images.id, { onDelete: "set null" }),
     hideRecent: boolean("hide_recent").default(false).notNull(),

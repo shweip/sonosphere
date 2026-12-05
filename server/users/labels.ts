@@ -1,7 +1,7 @@
 import { asc, eq, sql } from "drizzle-orm";
 import { db } from "../db/client";
 import { userLabels, userLabelAssignments, users } from "../db/schema";
-import { adminOnly } from "../guards";
+import { adminOnly, owner } from "../guards";
 import { bad, missing, Router } from "../http";
 import { getJson, setJson } from "../kv";
 import { audit } from "../site/audit";
@@ -18,9 +18,11 @@ const DIRECTORY_MS = 5 * 60_000;
 const stamp = async () => (await getJson<number>(STAMP)) ?? 0;
 export const directoryChanged = () => setJson(STAMP, Date.now(), 24 * 3600_000);
 
-async function directory(includeBanned = false): Promise<LabelDirectory> {
-  const key = `user-labels:${includeBanned ? "all" : "public"}:${await stamp()}`;
-  const cached = await getJson<LabelDirectory>(key);
+type CachedDirectory = LabelDirectory & { orders: Record<string, number[]> };
+
+async function directory(includeBanned = false): Promise<CachedDirectory> {
+  const key = `user-labels:v2:${includeBanned ? "all" : "public"}:${await stamp()}`;
+  const cached = await getJson<CachedDirectory>(key);
   if (cached) return cached;
   const labels = await db.select().from(userLabels).orderBy(userLabels.id);
   const assignments = await db
@@ -30,6 +32,7 @@ async function directory(includeBanned = false): Promise<LabelDirectory> {
     .where(includeBanned ? undefined : eq(users.banned, false))
     .orderBy(asc(userLabelAssignments.position), userLabelAssignments.labelId);
   const users_: Record<string, number[]> = Object.create(null);
+  const orders: Record<string, number[]> = Object.create(null);
   for (const row of assignments) (users_[row.name.toLowerCase()] ??= []).push(row.labelId);
   if (!includeBanned) {
     const badges = await db.execute<{ name: string; labelId: number }>(sql`
@@ -51,8 +54,13 @@ async function directory(includeBanned = false): Promise<LabelDirectory> {
       const ids = (users_[name.toLowerCase()] ??= []);
       if (!ids.includes(labelId)) ids.push(labelId);
     }
+    const preferences = await db
+      .select({ name: users.username, order: users.badgeOrder })
+      .from(users)
+      .where(sql`NOT ${users.banned} AND cardinality(${users.badgeOrder}) > 0`);
+    for (const { name, order } of preferences) orders[name.toLowerCase()] = order;
   }
-  const built = { labels: labels as UserLabel[], users: users_ };
+  const built = { labels: labels as UserLabel[], users: users_, orders };
   await setJson(key, built, DIRECTORY_MS);
   return built;
 }
@@ -64,7 +72,7 @@ const copied = (d: LabelDirectory): LabelDirectory => ({
 });
 
 // Invite tiers show as labels too, after any staff ones.
-router.get<LabelDirectory>("/api/user-labels", async () => {
+async function publicDirectory(): Promise<LabelDirectory> {
   const [base, inviters] = await Promise.all([directory(), inviterNames()]);
   const directory_ = copied(base);
   const tiers = INVITE_TIERS.map((t, i) => ({ id: -1 - i, text: t.role, icon: "medal" as const, color: t.color }));
@@ -72,11 +80,31 @@ router.get<LabelDirectory>("/api/user-labels", async () => {
     const tier = tierFor(invited);
     if (tier >= 0) (directory_.users[name.toLowerCase()] ??= []).push(tiers[tier]!.id);
   }
+  for (const [name, order] of Object.entries(base.orders)) {
+    const ids = directory_.users[name];
+    if (!ids) continue;
+    const remaining = new Set(ids);
+    directory_.users[name] = [...order.filter((id) => remaining.delete(id)), ...remaining];
+  }
   return { labels: [...directory_.labels, ...tiers], users: directory_.users };
+}
+
+router.get<LabelDirectory>("/api/user-labels", publicDirectory);
+router.patch("/api/me/badge-order", async (c) => {
+  const user = owner(c);
+  const order = c.body.order;
+  if (!Array.isArray(order) || order.some((id) => !Number.isSafeInteger(id))) return bad("invalidBadgeOrder");
+  const ids = (await publicDirectory()).users[user.username.toLowerCase()] ?? [];
+  const available = new Set(ids);
+  if (order.length !== ids.length || !order.every((id) => available.delete(id))) bad("invalidBadgeOrder");
+  await db.update(users).set({ badgeOrder: order }).where(eq(users.id, user.id));
+  await directoryChanged();
+  return { ok: true };
 });
-router.get<LabelDirectory>("/api/admin/user-labels", (c) => {
+router.get<LabelDirectory>("/api/admin/user-labels", async (c) => {
   adminOnly(c, "labels.manage");
-  return directory(true);
+  const { labels, users } = await directory(true);
+  return { labels, users };
 });
 
 function definition(body: Record<string, unknown>) {
