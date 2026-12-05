@@ -10,6 +10,11 @@ import { RelayMirrors } from "./relay";
 const seconds = (n: number | null) => (n === null ? t("admin.databaseUnknown") : num(Math.round(n * 10) / 10));
 const ms = (n: number) => num(Math.round(n));
 const BAR = "h-1 mt-1 bg-site-sun";
+const JOB_TONE: Record<string, string> = {
+  success: "border-site-ok bg-[color-mix(in_srgb,var(--ok)_12%,var(--panel))]",
+  failure: "border-site-bad bg-[color-mix(in_srgb,var(--bad)_12%,var(--panel))]",
+  timed_out: "border-site-bad bg-[color-mix(in_srgb,var(--bad)_12%,var(--panel))]",
+};
 
 function Sessions({ rows, statements }: { rows: DatabaseActivity[]; statements: DatabaseQueryStats[] | null }) {
   if (rows.length === 0) return <Empty>{t("admin.databaseIdle")}</Empty>;
@@ -136,22 +141,6 @@ export function DebugTools() {
               {runs?.length ? (
                 runs.map((run) => {
                   const url = `https://github.com/sonosphere-fm/sonosphere/actions/runs/${run.id}`;
-                  const jobs = run.jobs?.filter((job) => job.status !== "skipped") ?? [];
-                  const issues = jobs.filter((job) => job.status !== "success");
-                  const passed = jobs.filter((job) => job.status === "success");
-                  const jobRow = (job: (typeof jobs)[number]) => (
-                    <li key={job.id} className="py-1">
-                      <a href={`${url}/job/${job.id}`}>{job.name}</a>
-                      <Badge tone={job.status === "success" ? "" : "warn"}>{job.status}</Badge>
-                      {job.failedSteps.length > 0 && (
-                        <ul className="muted small">
-                          {job.failedSteps.map((step, i) => (
-                            <li key={`${i}-${step}`}>{step}</li>
-                          ))}
-                        </ul>
-                      )}
-                    </li>
-                  );
                   return (
                     <article className="grid gap-2 border-t border-site-line py-3" key={run.id}>
                       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
@@ -163,16 +152,29 @@ export function DebugTools() {
                         </div>
                         <a href={url}>{t("admin.deployOpenRun")}</a>
                       </div>
-                      {issues.length > 0 && <ul>{issues.map(jobRow)}</ul>}
-                      {passed.length > 0 && (
-                        <details>
-                          <summary>{t("admin.deployPassedJobs", { count: passed.length })}</summary>
-                          <ul className="ps-4">{passed.map(jobRow)}</ul>
-                        </details>
-                      )}
-                      {!run.jobs?.length && <p className="muted small">{t("admin.deployJobsUnavailable")}</p>}
-                      {!!run.jobs?.length && !jobs.length && (
-                        <p className="muted small">{t("admin.deployAllSkipped")}</p>
+                      {run.jobs?.length ? (
+                        <ul className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-2">
+                          {run.jobs.map((job) => (
+                            <li
+                              key={job.id}
+                              className={`border-s-4 px-3 py-2 wrap-anywhere ${JOB_TONE[job.status] ?? "border-site-muted bg-site-panel"}`}
+                            >
+                              <a className="font-semibold" href={`${url}/job/${job.id}`}>
+                                {job.name}
+                              </a>
+                              <div className="muted small">{job.status}</div>
+                              {job.failedSteps.length > 0 && (
+                                <ul className="mt-1 list-disc ps-4 text-sm">
+                                  {job.failedSteps.map((step, i) => (
+                                    <li key={`${i}-${step}`}>{step}</li>
+                                  ))}
+                                </ul>
+                              )}
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p className="muted small">{t("admin.deployJobsUnavailable")}</p>
                       )}
                     </article>
                   );

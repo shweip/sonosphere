@@ -108,9 +108,8 @@ test("renders database sessions and statement statistics", () => {
   expect(paths).toEqual(["/admin/database-activity", "/admin/deploy-history", "/admin/relay-mirrors?page=1"]);
   expect($("h3").text()).toContain("ListenBrainz mirrors");
   expect($("h2").first().text()).toBe("Debug tools");
-  expect($("article summary").text()).toBe("Passed jobs (1)");
-  expect($("article details a[href$='/job/12']").text()).toBe("build");
-  expect($("article a[href$='/job/13']").length).toBe(0);
+  expect($("article a[href$='/job/12']").parent().text()).toBe("buildsuccess");
+  expect($("article a[href$='/job/13']").parent().text()).toBe("reportskipped");
   expect($("a[href$='/runs/10/job/11']").text()).toBe("database-load");
   expect($("body").text()).toContain("Run database load tests");
   expect($("body").text()).toContain("Query ID setting: on");
