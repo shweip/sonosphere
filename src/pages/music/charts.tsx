@@ -187,7 +187,7 @@ function ChartsOverview() {
     <div className="wrap page">
       <h1 className="page-title">{t("music.charts")}</h1>
       <div className="flex items-end justify-between gap-3 flex-wrap max-[700px]:flex-col max-[700px]:items-start max-[700px]:gap-0">
-        <nav className="tabs max-[700px]:self-stretch">
+        <nav className="tabs max-w-full max-[700px]:self-stretch">
           {chartPeriods().map(([k, l]) => (
             <Button key={k} kind={k === period ? "active" : ""} onClick={() => setPeriod(k)}>
               {l}
