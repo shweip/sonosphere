@@ -158,3 +158,8 @@ export type ScrobblesDeleted = { deleted: number; receipt: ScrobbleReceipt | nul
 export type LovedImported = { accepted: number; ignored: number };
 export type Loved = { loved: boolean };
 export type ExportRow = { artist: string; album: string | null; track: string; timestamp: number };
+
+/** How long scrobbling can be paused for, in seconds; 0 lasts until it is turned back on. */
+export const SCROBBLE_PAUSES = { hour: 3600, eightHours: 28_800, untilResumed: 0 } as const;
+export type ScrobblePause = { scrobblesPausedUntil: number | null };
+export const scrobblesPaused = (until: number | null, at: number) => until !== null && (until === 0 || until > at);

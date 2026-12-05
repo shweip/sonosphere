@@ -3,7 +3,7 @@ import { bad, fail } from "../http";
 import { clearAdminClaims, configAdminClaims, configAdmins, isStaff, roleOf, syncAdmins } from "../site/roles";
 import { setting } from "../site/settings";
 import { type User } from "../users/repo";
-import { norm, rid } from "../util";
+import { norm, now, rid } from "../util";
 import { passwordMatches } from "./password";
 import * as repo from "./repo";
 import type { OAuthLink } from "./oauth/repo";
@@ -15,6 +15,7 @@ import { checkUsername } from "../account/username-policy";
 import { usernameUnavailable } from "../account/usernames";
 import { userAppearance } from "../users/appearance";
 import { parsePlaybackOrder } from "../../shared/playback";
+import { scrobblesPaused } from "../../shared/listening";
 
 export async function me(u: User, actor?: User | null): Promise<Me> {
   if (!u.access) {
@@ -36,6 +37,7 @@ export async function me(u: User, actor?: User | null): Promise<Me> {
     banner: u.bannerId,
     hideRecent: u.hideRecent,
     privateListening: u.privateListening,
+    scrobblesPausedUntil: scrobblesPaused(u.scrobblesPausedUntil, now()) ? u.scrobblesPausedUntil : null,
     shoutsEnabled: u.shoutsEnabled,
     notifyPopups: u.notifyPopups,
     registeredAt: u.registeredAt,

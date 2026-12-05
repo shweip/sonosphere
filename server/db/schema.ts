@@ -159,6 +159,8 @@ export const users = pgTable(
     bannerId: text("banner_id").references(() => images.id, { onDelete: "set null" }),
     hideRecent: boolean("hide_recent").default(false).notNull(),
     privateListening: boolean("private_listening").default(false).notNull(),
+    // 0 pauses until turned back on
+    scrobblesPausedUntil: integer("scrobbles_paused_until"),
     shoutsEnabled: boolean("shouts_enabled").default(true).notNull(),
     showCosmetics: boolean("show_cosmetics").default(true).notNull(),
     useProfileTheme: boolean("use_profile_theme").default(false).notNull(),

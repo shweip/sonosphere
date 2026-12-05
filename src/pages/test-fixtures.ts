@@ -14,6 +14,7 @@ export function makeMe(overrides: Partial<Me> = {}): Me {
     banner: null,
     hideRecent: false,
     privateListening: false,
+    scrobblesPausedUntil: null,
     shoutsEnabled: true,
     notifyPopups: true,
     registeredAt: 1700000000,

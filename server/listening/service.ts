@@ -27,6 +27,7 @@ import {
   type Report,
   type ReportType,
   type ScrobbleResult,
+  scrobblesPaused,
 } from "../../shared/listening";
 
 /** Nothing about it has been checked yet. */
@@ -167,6 +168,8 @@ export async function resolve(input: ScrobbleInput): Promise<TrackRef | null> {
   return n && resolveTrack(n);
 }
 
+const paused = async (userId: number) => scrobblesPaused(await repo.scrobblesPausedUntil(userId), now());
+
 type CheckedScrobble = (TrackNames & { playedAt: number }) | { accepted: false; reason: string; trackId?: number };
 
 /** One result per input, in order. */
@@ -180,8 +183,11 @@ export async function scrobbleMany(
   announce = true
 ): Promise<ScrobbleResult[]> {
   const { mayListen } = await import("../access/service");
-  if (!(await mayListen(userId))) {
-    const results = inputs.map(() => ({ accepted: false as const, reason: tr(locale, "errors.permissionDenied") }));
+  let blocked: ErrorKey | null = (await mayListen(userId)) ? null : "permissionDenied";
+  // Imports are history the listener asked for, so a pause leaves them alone.
+  if (!blocked && source !== "import" && (await paused(userId))) blocked = "scrobblingPaused";
+  if (blocked) {
+    const results = inputs.map(() => ({ accepted: false as const, reason: tr(locale, `errors.${blocked}`) }));
     if (checkpoint) await run((tx) => checkpoint(tx, 0, results));
     return results;
   }
@@ -240,6 +246,7 @@ export async function setNowPlaying(userId: number, input: ScrobbleInput): Promi
   const { mayListen } = await import("../access/service");
   if (!(await mayListen(userId))) return null;
   await throttle(`nowplaying:${userId}`, 120, 60);
+  if (await paused(userId)) return resolve(input);
   const ref = await resolve(input);
   if (!ref) return null;
   const sent = Math.round(Number(input.duration));

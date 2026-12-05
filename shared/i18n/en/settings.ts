@@ -175,6 +175,15 @@ export default {
   privateListening: "Keep all my listening private",
   privateListeningHint:
     "Your charts, library, loved tracks, play counts and listening reports will be hidden from other users. You will also be excluded from other users' soundalikes and top listener lists. Your plays will still count anonymously toward site-wide charts.",
+  pauseScrobbling: "Pause scrobbling",
+  pauseScrobblingHint:
+    "Plays from your apps and connected services are not recorded while scrobbling is paused. Imports still work.",
+  pauseForHour: "For 1 hour",
+  pauseForEightHours: "For 8 hours",
+  pauseUntilResumed: "Until I turn it back on",
+  scrobblingPaused: "Scrobbling is paused until you turn it back on.",
+  scrobblingPausedUntil: "Scrobbling is paused until {time}.",
+  resumeScrobbling: "Scrobble again",
   shoutsEnabled: "Let people write on my wall",
   shoutsEnabledHint: "Turn off to close your shoutbox to new shouts.",
   onScreenAlerts: "On-screen alerts",

@@ -1,9 +1,10 @@
 import { Button, Select } from "../../kit";
-import { api, useApi, useAuth } from "../../lib";
+import { api, dateTime, useApi, useAuth } from "../../lib";
 import { t, type MessageKey } from "../../i18n";
 import { Async, Section, useAction } from "../../ui/base";
 import { UserList } from "../../ui/lists";
 import type { BlockResult, Blocks } from "../../../shared/blocks";
+import { SCROBBLE_PAUSES, scrobblesPaused, type ScrobblePause } from "../../../shared/listening";
 import { CheckOption, useSaveProfile } from "./shared";
 
 const DM_POLICIES: [string, MessageKey][] = [
@@ -54,8 +55,49 @@ export function PrivacySettings() {
           {act.note}
         </div>
       </Section>
+      <PauseScrobbling />
       <BlockedUsers />
     </>
+  );
+}
+
+const PAUSE_LABELS: Record<keyof typeof SCROBBLE_PAUSES, MessageKey> = {
+  hour: "settings.pauseForHour",
+  eightHours: "settings.pauseForEightHours",
+  untilResumed: "settings.pauseUntilResumed",
+};
+
+function PauseScrobbling() {
+  const { me, setMe } = useAuth();
+  const act = useAction({ immediate: true });
+  const until = me!.scrobblesPausedUntil;
+  const paused = scrobblesPaused(until, Date.now() / 1000);
+  const pause = (length: keyof typeof SCROBBLE_PAUSES | null) =>
+    act.run(async () => {
+      const r = await api<ScrobblePause>("/me/scrobble-pause", { body: { pause: length } });
+      setMe((current) => current && { ...current, ...r });
+    });
+  let status = t("settings.pauseScrobblingHint");
+  if (paused)
+    status = until ? t("settings.scrobblingPausedUntil", { time: dateTime(until) }) : t("settings.scrobblingPaused");
+  return (
+    <Section title={t("settings.pauseScrobbling")}>
+      <p className="muted small">{status}</p>
+      <div className="row">
+        {paused ? (
+          <Button kind="btn" type="button" loading={act.busy} onClick={() => pause(null)}>
+            {t("settings.resumeScrobbling")}
+          </Button>
+        ) : (
+          (Object.keys(PAUSE_LABELS) as (keyof typeof SCROBBLE_PAUSES)[]).map((length) => (
+            <Button key={length} kind="btn ghost" type="button" disabled={act.busy} onClick={() => pause(length)}>
+              {t(PAUSE_LABELS[length])}
+            </Button>
+          ))
+        )}
+      </div>
+      {act.note}
+    </Section>
   );
 }
 
