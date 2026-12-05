@@ -52,6 +52,7 @@ export default function AccountMenu({
         hasChevron={false}
         menuWidth={200}
         menuMaxHeight={480}
+        className="account-menu"
         button={button}
       >
         <DropdownMenuItem icon={<UserIcon />} label={t("common.profile")} href={userUrl(me.username)} />

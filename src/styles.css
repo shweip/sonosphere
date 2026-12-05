@@ -8090,6 +8090,9 @@ html[data-profile-shell="custom"] [data-astryx-theme] {
 .site-header.bg-site-bar {
   background: var(--bar);
 }
+.site-header .account-menu {
+  max-height: min(480px, calc(100dvh - 64px));
+}
 
 body {
   background: var(--bg);
