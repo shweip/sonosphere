@@ -85,7 +85,9 @@ export function Hud() {
 }
 
 function HudItem({ toast, onDone }: { toast: Toast; onDone: () => void }) {
-  const [held, setHeld] = useState(false);
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const held = hovered || focused;
   const done = useRef(onDone);
   done.current = onDone;
   useEffect(() => {
@@ -101,10 +103,12 @@ function HudItem({ toast, onDone }: { toast: Toast; onDone: () => void }) {
     <li
       className="hud-item"
       onClick={onClick}
-      onMouseEnter={() => setHeld(true)}
-      onMouseLeave={() => setHeld(false)}
-      onFocus={() => setHeld(true)}
-      onBlur={() => setHeld(false)}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      onFocus={() => setFocused(true)}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) setFocused(false);
+      }}
     >
       {toast.user ? <Avatar user={toast.user} size={32} plain /> : <span className="avatar" aria-hidden="true" />}
       {toast.to ? (

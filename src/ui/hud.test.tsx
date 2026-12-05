@@ -1,5 +1,5 @@
 import "../test-i18n";
-import { afterAll, afterEach, expect, mock, test } from "bun:test";
+import { afterAll, afterEach, expect, jest, mock, test } from "bun:test";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter } from "react-router-dom";
@@ -158,6 +158,40 @@ test("adds a notification popup only for the inbox-visible, signed-in viewer", a
   expect(items[0].textContent).toContain("bob started following you.");
   expect(page.document.querySelector<HTMLAnchorElement>(".hud-body a")?.getAttribute("href")).toBe("/user/bob");
   expect(page.document.querySelector<HTMLButtonElement>(".hud-x")?.getAttribute("aria-label")).toBe("Dismiss");
+});
+
+test("a popup stays open while either hovered or keyboard-focused", async () => {
+  const { document } = await mount();
+  jest.useFakeTimers();
+  try {
+    await fire({ t: "notification", notification: notification(), unread: 1 });
+    const dismiss = document.querySelector<HTMLButtonElement>(".hud-x")!;
+    const event = (type: string) => dismiss.dispatchEvent(new Event(type, { bubbles: true }));
+    const expire = () => act(async () => jest.advanceTimersByTime(6100));
+
+    await act(async () => {
+      event("mouseover");
+      event("focusin");
+      event("mouseout");
+    });
+    await expire();
+    expect(dismiss.isConnected).toBe(true);
+
+    await act(async () => {
+      event("mouseover");
+      event("focusout");
+    });
+    await expire();
+    expect(dismiss.isConnected).toBe(true);
+
+    await act(async () => {
+      event("mouseout");
+    });
+    await expire();
+    expect(dismiss.isConnected).toBe(false);
+  } finally {
+    jest.useRealTimers();
+  }
 });
 
 test("direct messages link to the thread and ignore the viewer's own messages", async () => {
