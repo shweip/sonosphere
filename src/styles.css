@@ -10,6 +10,18 @@
 @import "./pages/music/home-hero.css";
 @import "../shared/site-theme.css" layer(components);
 
+@layer reset {
+  :root[data-cos-hidden],
+  :root[data-cos-hidden] *,
+  :root[data-cos-hidden]::before,
+  :root[data-cos-hidden]::after,
+  :root[data-cos-hidden] *::before,
+  :root[data-cos-hidden] *::after {
+    animation-play-state: paused !important;
+    transition: none !important;
+  }
+}
+
 /* site tokens as Tailwind utilities (bg-site-card, text-site-muted, font-site-display); unprefixed names belong to Astryx */
 @theme inline {
   --color-site-bg: var(--bg);
@@ -9151,13 +9163,7 @@ html[data-profile-shell="custom"] :focus-visible {
 .cos-avatar[data-offscreen] .cos-frame::before,
 .cos-avatar[data-offscreen] .cos-frame *::before,
 .cos-avatar[data-offscreen] .cos-frame::after,
-.cos-avatar[data-offscreen] .cos-frame *::after,
-:root[data-cos-hidden] .cos-frame,
-:root[data-cos-hidden] .cos-frame *,
-:root[data-cos-hidden] .cos-frame::before,
-:root[data-cos-hidden] .cos-frame *::before,
-:root[data-cos-hidden] .cos-frame::after,
-:root[data-cos-hidden] .cos-frame *::after {
+.cos-avatar[data-offscreen] .cos-frame *::after {
   animation-play-state: paused !important;
 }
 @keyframes cos-breathe {

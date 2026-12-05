@@ -131,7 +131,8 @@ function runEngine(canvas: HTMLCanvasElement, root: HTMLElement, cfg: Config): (
     raf = 0,
     last = 0;
   let visible = true;
-  let paused = document.hidden;
+  let paused = document.hidden || !document.hasFocus();
+  let track: string | undefined;
   let canvasRect: DOMRect | undefined;
   let pendingPointer: MouseEvent | undefined;
   let lastPointerSpawn = -Infinity;
@@ -410,11 +411,12 @@ function runEngine(canvas: HTMLCanvasElement, root: HTMLElement, cfg: Config): (
     wake();
   };
   const sync = () => {
-    paused = document.hidden || !visible;
+    paused = document.hidden || !document.hasFocus() || !visible;
     if (paused) {
       cancelAnimationFrame(raf);
       raf = 0;
       pendingPointer = undefined;
+      track = undefined;
     } else onResize();
   };
   const onMotion = () => {
@@ -701,8 +703,8 @@ function runEngine(canvas: HTMLCanvasElement, root: HTMLElement, cfg: Config): (
   };
   const burst = scrobblePixel ? () => burstPixels(scrobblePixel) : scrobbleBursts[cfg.scrobble ?? ""];
   const trackChangeOnly = cfg.scrobble === "scrob.spark" || cfg.scrobble === "scrob.aurora";
-  let track: string | undefined;
   const scrobbleTick = () => {
+    if (paused) return;
     if (cfg.contained) {
       burst?.();
       return;
@@ -748,12 +750,16 @@ function runEngine(canvas: HTMLCanvasElement, root: HTMLElement, cfg: Config): (
         });
   io?.observe(root);
   document.addEventListener("visibilitychange", sync);
+  window.addEventListener("blur", sync);
+  window.addEventListener("focus", sync);
   motion.addEventListener("change", onMotion);
   if (ambient) wake();
   return () => {
     io?.disconnect();
     resizeObserver.disconnect();
     document.removeEventListener("visibilitychange", sync);
+    window.removeEventListener("blur", sync);
+    window.removeEventListener("focus", sync);
     motion.removeEventListener("change", onMotion);
     cancelAnimationFrame(raf);
     raf = 0;

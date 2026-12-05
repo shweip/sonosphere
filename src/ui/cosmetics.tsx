@@ -706,9 +706,13 @@ function watchOffscreen(el: Element) {
   return () => io?.unobserve(el);
 }
 if (typeof document !== "undefined") {
-  document.addEventListener("visibilitychange", () => {
-    document.documentElement.toggleAttribute("data-cos-hidden", document.hidden);
-  });
+  const syncFocus = () => {
+    document.documentElement.toggleAttribute("data-cos-hidden", document.hidden || !document.hasFocus());
+  };
+  document.addEventListener("visibilitychange", syncFocus);
+  window.addEventListener("blur", syncFocus);
+  window.addEventListener("focus", syncFocus);
+  syncFocus();
 }
 
 export function CosmeticAvatar({
