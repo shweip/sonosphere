@@ -3183,22 +3183,26 @@
 
   /* bottom left, clear of the player in the bottom right */
   .hud {
+    --hud-edge: 24px;
+    --hud-max-height: calc(100dvh - var(--site-header-height) - 2 * var(--hud-edge));
     position: fixed;
-    inset-inline-start: 24px;
-    bottom: 24px;
+    inset-inline-start: var(--hud-edge);
+    bottom: var(--hud-edge);
     z-index: 45;
     display: flex;
     flex-direction: column;
     gap: 8px;
     width: 340px;
     max-width: calc(100vw - 48px);
+    max-height: var(--hud-max-height);
+    overflow-y: auto;
+    scrollbar-width: thin;
     margin: 0;
     padding: 0;
     list-style: none;
-    pointer-events: none;
   }
   .hud-item {
-    pointer-events: auto;
+    flex: none;
     display: flex;
     gap: 12px;
     align-items: flex-start;
@@ -3210,9 +3214,7 @@
     line-height: 1.4;
   }
   .hud-with-receipts {
-    max-height: 50dvh;
-    overflow-y: auto;
-    pointer-events: auto;
+    max-height: min(50dvh, var(--hud-max-height));
   }
   .hud-body {
     flex: 1;
@@ -3256,9 +3258,10 @@
   /* below this width the alerts and the player no longer fit side by side, so alerts drop in from the top */
   @media (max-width: 767px) {
     .hud {
-      top: calc(var(--site-header-height) + 12px);
+      --hud-edge: 12px;
+      top: calc(var(--site-header-height) + var(--hud-edge));
       bottom: auto;
-      inset-inline: 12px;
+      inset-inline: var(--hud-edge);
       width: auto;
       max-width: none;
     }
