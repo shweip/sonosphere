@@ -57,7 +57,6 @@ export async function deployHistory(): Promise<DeployHistory> {
     cached = { until: Date.now() + 600_000, runs: loadRuns().catch(() => null) };
   }
   return {
-    current: process.env.SENTRY_RELEASE || process.env.GIT_SHA || null,
     runs: await cached.runs,
   };
 }

@@ -311,7 +311,6 @@ export type DmFlagList = { items: DmFlag[]; total: number; open: number; canRead
 import type { UserAppearance } from "./username-fonts";
 
 export type DeployHistory = {
-  current: string | null;
   runs:
     | {
         id: number;

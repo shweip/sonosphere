@@ -110,10 +110,11 @@ export default {
   accessNoGrant: "No role grant or user override",
   navDebugTools: "Debug tools",
   deployHistory: "Deploys and CI",
-  deployCurrent: "Release serving this request",
   deployHistoryHint:
-    "Recent publish runs on main. A successful publish means the image was built and published; the release shown above is what this server is running.",
+    "Recent publish runs on main. A successful publish does not confirm that the release was deployed.",
   deployOpenRun: "Open run on GitHub",
+  deployPassedJobs: "Passed jobs ({count})",
+  deployAllSkipped: "All jobs were skipped.",
   deployJobsUnavailable: "Job details are unavailable.",
   deployNoRuns: "No recent publish runs.",
   deployRunsUnavailable: "Could not load publish history from GitHub.",

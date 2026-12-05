@@ -130,40 +130,51 @@ export function DebugTools() {
     <Section title={title} aside={refresh}>
       <Section sub title={t("admin.deployHistory")}>
         <Async q={deploys}>
-          {({ current, runs }) => (
+          {({ runs }) => (
             <>
-              <p>
-                {t("admin.deployCurrent")}: {current ? <code>{current}</code> : t("admin.databaseUnknown")}
-              </p>
               <p className="muted small">{t("admin.deployHistoryHint")}</p>
               {runs?.length ? (
                 runs.map((run) => {
                   const url = `https://github.com/sonosphere-fm/sonosphere/actions/runs/${run.id}`;
-                  return (
-                    <details key={run.id}>
-                      <summary>
-                        {run.title} · {run.sha.slice(0, 8)} · {run.status} · {dateTime(Date.parse(run.started) / 1000)}
-                      </summary>
-                      <a href={url}>{t("admin.deployOpenRun")}</a>
-                      {run.jobs?.length ? (
-                        <ul>
-                          {run.jobs.map((job) => (
-                            <li key={job.id}>
-                              <a href={`${url}/job/${job.id}`}>{job.name}</a>: {job.status}
-                              {job.failedSteps.length > 0 && (
-                                <ul>
-                                  {job.failedSteps.map((step, i) => (
-                                    <li key={`${i}-${step}`}>{step}</li>
-                                  ))}
-                                </ul>
-                              )}
-                            </li>
+                  const jobs = run.jobs?.filter((job) => job.status !== "skipped") ?? [];
+                  const issues = jobs.filter((job) => job.status !== "success");
+                  const passed = jobs.filter((job) => job.status === "success");
+                  const jobRow = (job: (typeof jobs)[number]) => (
+                    <li key={job.id} className="py-1">
+                      <a href={`${url}/job/${job.id}`}>{job.name}</a>
+                      <Badge tone={job.status === "success" ? "" : "warn"}>{job.status}</Badge>
+                      {job.failedSteps.length > 0 && (
+                        <ul className="muted small">
+                          {job.failedSteps.map((step, i) => (
+                            <li key={`${i}-${step}`}>{step}</li>
                           ))}
                         </ul>
-                      ) : (
-                        <p>{t("admin.deployJobsUnavailable")}</p>
                       )}
-                    </details>
+                    </li>
+                  );
+                  return (
+                    <article className="grid gap-2 border-t border-site-line py-3" key={run.id}>
+                      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
+                        <div>
+                          <strong>{run.title}</strong> <Badge>{run.status}</Badge>
+                          <div className="muted small">
+                            {run.sha.slice(0, 8)} · {dateTime(Date.parse(run.started) / 1000)}
+                          </div>
+                        </div>
+                        <a href={url}>{t("admin.deployOpenRun")}</a>
+                      </div>
+                      {issues.length > 0 && <ul>{issues.map(jobRow)}</ul>}
+                      {passed.length > 0 && (
+                        <details>
+                          <summary>{t("admin.deployPassedJobs", { count: passed.length })}</summary>
+                          <ul className="ps-4">{passed.map(jobRow)}</ul>
+                        </details>
+                      )}
+                      {!run.jobs?.length && <p className="muted small">{t("admin.deployJobsUnavailable")}</p>}
+                      {!!run.jobs?.length && !jobs.length && (
+                        <p className="muted small">{t("admin.deployAllSkipped")}</p>
+                      )}
+                    </article>
                   );
                 })
               ) : (

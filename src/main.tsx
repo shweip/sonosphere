@@ -480,7 +480,12 @@ function Footer() {
             <ThemeToggle />
             <LanguageMenu />
           </span>
-          <span className="text-white">© {new Date().getFullYear()} Sonosphere</span>
+          <span className="text-white">
+            © {new Date().getFullYear()} Sonosphere
+            {footerRelease && footerRelease !== "unknown" && (
+              <span title={footerRelease}> · {footerRelease.slice(0, 8)}</span>
+            )}
+          </span>
           <span className={legalLinks}>
             <Link className={legalLink} to="/terms">
               {t("common.terms")}
@@ -512,6 +517,7 @@ const footerCols =
   "max-[900px]:grid-cols-[repeat(auto-fit,minmax(128px,1fr))] max-[900px]:gap-x-5 max-[900px]:gap-y-6 " +
   "max-[600px]:gap-5 max-[600px]:pt-7 max-[600px]:pb-5";
 const colLink = "inline-flex min-h-6 min-w-6 items-center text-white hover:underline max-[600px]:py-1.5";
+const footerRelease = process.env.NODE_ENV === "production" ? process.env.SENTRY_RELEASE : undefined;
 const footerBase =
   "grid grid-cols-[1fr_auto_1fr] flex-wrap items-center gap-x-5 gap-y-2.5 py-5 " +
   "max-[720px]:grid-cols-1 max-[720px]:justify-items-center";
