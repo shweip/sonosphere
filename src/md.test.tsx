@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { load } from "cheerio";
 import { renderToStaticMarkup } from "react-dom/server";
-import { BARE_URL, Markdown, MdEditor, plainMd } from "./md";
+import { BARE_URL, excerptMd, Markdown, MdEditor, plainMd } from "./md";
 import { t } from "./i18n";
 
 function render(text: string, opts: { images?: boolean; typography?: boolean } = {}) {
@@ -99,6 +99,32 @@ test("plainMd removes markup for previews", () => {
   expect(plainMd("**unclosed")).toBe("**unclosed");
   expect(plainMd("")).toBe("");
   expect(plainMd(undefined as never)).toBe("");
+});
+
+test("excerptMd keeps inline styles and joins lines into one paragraph", () => {
+  const { body, cut } = excerptMd(
+    "**DONDA**, founded by **Ye**.\n\n# History\n- *Named* after [Donda](https://example.com)",
+    200
+  );
+  const $ = load(renderToStaticMarkup(<p>{body}</p>));
+  expect(cut).toBe(false);
+  expect(
+    $("strong")
+      .map((_, el) => $(el).text())
+      .get()
+  ).toEqual(["DONDA", "Ye"]);
+  expect($("em").text()).toBe("Named");
+  expect($("a").attr("href")).toBe("https://example.com");
+  expect($("p").text()).toBe("DONDA, founded by Ye. History Named after Donda");
+  expect($("h2, ul").length).toBe(0);
+});
+
+test("excerptMd cuts at a word, even inside a styled run", () => {
+  const { body, cut } = excerptMd("Intro **bold words that run on** after", 18);
+  const $ = load(renderToStaticMarkup(<p>{body}</p>));
+  expect(cut).toBe(true);
+  expect($("p").text()).toBe("Intro bold words");
+  expect($("strong").text()).toBe("bold words");
 });
 
 test("plainMd is stable across repeated calls", () => {
