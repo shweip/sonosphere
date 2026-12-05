@@ -16,11 +16,17 @@ import { PLAYBACK_SOURCES, type PlaybackSource } from "../../shared/playback";
 import { isUsernameFont } from "../../shared/username-fonts";
 import { profileColors } from "./profile-accent";
 import { listeningChanged, listeningProfileChanged } from "../realtime";
-import { bad, bool, fail, limitWindows, oneOf, Router, throttle, tokenOf, type Viewer } from "../http";
+import { bad, bool, fail, limitWindows, oneOf, Router, throttle, tokenOf, type Ctx, type Viewer } from "../http";
 import { clearActAsCookie, invalidateSessionViewer } from "../auth/session";
 import { audit, auditTx } from "../site/audit";
-import { deleteAllScrobbles, exportLoved, exportScrobbles } from "../listening/repo";
-import type { ExportRow } from "../../shared/listening";
+import {
+  cleanupPreview,
+  deleteAllScrobbles,
+  deleteCleanupScrobbles,
+  exportLoved,
+  exportScrobbles,
+} from "../listening/repo";
+import type { CleanupKind, CleanupPreview, ExportRow, ScrobblesDeleted } from "../../shared/listening";
 import { wakeDelivery } from "../mail";
 import { EMAIL_KINDS, EMAIL_MODES } from "../../shared/notifications";
 import { clean, now } from "../util";
@@ -235,6 +241,37 @@ router.post<ScrobblesCleared>("/api/me/clear-scrobbles", async (c) => {
   );
   listeningChanged(u.id, "scrobbles");
   return { deleted };
+});
+
+const CLEANUP_KINDS = ["duplicates", "short", "range"] as const;
+
+function cleanupSelection(c: Ctx): { kind: CleanupKind; range?: { from: number; to: number } } {
+  const kind = oneOf(c.q.get("kind") ?? c.body.kind, CLEANUP_KINDS) ?? bad("pickCleanupKind");
+  if (kind !== "range") return { kind };
+  const day = (value: unknown) => {
+    const parsed = typeof value === "string" ? exportDay(value) : undefined;
+    return parsed ?? bad("pickCleanupRange");
+  };
+  const from = day(c.q.get("from") ?? c.body.from);
+  const to = day(c.q.get("to") ?? c.body.to);
+  if (from > to) bad("invalidExportDateRange");
+  return { kind, range: { from, to: to + 86_400 } };
+}
+
+router.get<CleanupPreview>("/api/me/cleanup", async (c) => {
+  const u = owner(c);
+  const { kind, range } = cleanupSelection(c);
+  await throttle(`cleanup-preview:${u.id}`, 60, 3600, "tooManyCleanupChecks");
+  return cleanupPreview(u.id, kind, range);
+});
+
+router.post<ScrobblesDeleted>("/api/me/cleanup", async (c) => {
+  const u = owner(c);
+  const { kind, range } = cleanupSelection(c);
+  await throttle(`cleanup-delete:${u.id}`, 20, 3600, "tooManyCleanupActions");
+  const deleted = await deleteCleanupScrobbles(u.id, kind, range);
+  if (deleted) listeningChanged(u.id, "scrobbles");
+  return { deleted, receipt: null };
 });
 
 const CSV_HEAD = "artist,album,track,timestamp";

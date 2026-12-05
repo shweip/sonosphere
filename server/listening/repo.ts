@@ -66,6 +66,8 @@ import { chartEligible } from "./ranking";
 import { fail, throttle } from "../http";
 import { listeningChanged, listeningChangedMany } from "../realtime";
 import type {
+  CleanupKind,
+  CleanupPreview,
   CorrectionExample,
   CorrectionScopePreview,
   Counts,
@@ -2085,6 +2087,96 @@ export function deleteScrobbles(userId: number, ids: number[]): Promise<Scrobble
 export function deleteScrobblesBy(userId: number, scope: EditScope, itemId: number): Promise<ScrobblesDeleted> {
   const col = { track: sql`play.track_id`, album: sql`play.album_id`, artist: sql`play.artist_id` }[scope];
   return deleteWithReceipt(userId, sql`${col} = ${itemId}`);
+}
+
+type CleanupRange = { from: number; to: number };
+
+// Same track twice inside a minute means a duplicate from a relay, an import or a double scrobble.
+const DUPLICATE_WINDOW = 60;
+// Last.fm does not scrobble tracks this short, so plays of them are usually import noise.
+const SHORT_TRACK = 30;
+const CLEANUP_EXAMPLES = 5;
+const CLEANUP_BATCH = 1000;
+
+function cleanupIds(userId: number, kind: CleanupKind, range?: CleanupRange): SQL {
+  if (kind === "duplicates")
+    return sql`
+      SELECT dup.id FROM ${scrobbles} AS dup
+      WHERE dup.user_id = ${userId} AND EXISTS (
+        SELECT 1 FROM ${scrobbles} AS prior
+        WHERE prior.user_id = ${userId} AND prior.track_id = dup.track_id
+          AND prior.played_at < dup.played_at AND prior.played_at >= dup.played_at - ${DUPLICATE_WINDOW}
+      )
+    `;
+  if (kind === "short")
+    return sql`
+      SELECT play.id FROM ${scrobbles} AS play
+      WHERE play.user_id = ${userId}
+        AND play.track_id IN (SELECT id FROM ${tracks} WHERE duration > 0 AND duration < ${SHORT_TRACK})
+    `;
+  const { from, to } = range!;
+  return sql`
+    SELECT play.id FROM ${scrobbles} AS play
+    WHERE play.user_id = ${userId} AND play.played_at >= ${from} AND play.played_at < ${to}
+  `;
+}
+
+export async function cleanupPreview(userId: number, kind: CleanupKind, range?: CleanupRange): Promise<CleanupPreview> {
+  const ids = cleanupIds(userId, kind, range);
+  const [row] = await db.execute<{ count: number }>(sql`
+    SELECT count(*)::int AS count FROM ${scrobbles} AS play
+    WHERE play.user_id = ${userId} AND play.id IN (${ids})
+  `);
+  const count = row?.count ?? 0;
+  if (!count) return { count, examples: [] };
+  const examples = await db
+    .select({
+      id: scrobbles.id,
+      track: tracks.title,
+      artist: artists.name,
+      playedAt: scrobbles.playedAt,
+    })
+    .from(scrobbles)
+    .innerJoin(tracks, eq(tracks.id, scrobbles.trackId))
+    .innerJoin(artists, eq(artists.id, scrobbles.artistId))
+    .where(and(eq(scrobbles.userId, userId), sql`${scrobbles.id} IN (${ids})`))
+    .orderBy(desc(scrobbles.playedAt), desc(scrobbles.id))
+    .limit(CLEANUP_EXAMPLES);
+  return { count, examples };
+}
+
+export async function deleteCleanupScrobbles(userId: number, kind: CleanupKind, range?: CleanupRange): Promise<number> {
+  // Duplicates go in one statement: a batch boundary must never split a pair and keep a later copy.
+  if (kind === "duplicates")
+    return transactRetry(async (tx) => {
+      await tx.execute(sql`SET LOCAL statement_timeout = 0`);
+      const gone = await tx
+        .delete(scrobbles)
+        .where(sql`${scrobbles.userId} = ${userId} AND ${scrobbles.id} IN (${cleanupIds(userId, kind)})`);
+      return gone.count;
+    }, 5);
+
+  let deleted = 0;
+  let cursor = 0;
+  for (;;) {
+    // Keyset paging keeps each scan short even when the range holds millions of plays.
+    const batch = await transactRetry(async (tx) => {
+      await tx.execute(sql`SET LOCAL statement_timeout = 0`);
+      const ids = tx
+        .select({ id: scrobbles.id })
+        .from(scrobbles)
+        .where(
+          sql`${scrobbles.userId} = ${userId} AND ${scrobbles.id} > ${cursor} AND ${scrobbles.id} IN (${cleanupIds(userId, kind, range)})`
+        )
+        .orderBy(asc(scrobbles.id))
+        .limit(CLEANUP_BATCH);
+      const gone = await tx.delete(scrobbles).where(inArray(scrobbles.id, ids)).returning({ id: scrobbles.id });
+      return gone;
+    }, 5);
+    deleted += batch.length;
+    if (batch.length < CLEANUP_BATCH) return deleted;
+    cursor = batch.at(-1)!.id;
+  }
 }
 
 const CLEAR_BATCH = 500;

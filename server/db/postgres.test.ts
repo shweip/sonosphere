@@ -393,6 +393,64 @@ integration("scoped edit receipts span batches and reject subsequent edits even 
   await fresh`DELETE FROM scrobbles WHERE id BETWEEN 10001 AND 11001`;
 });
 
+integration("cleanup finds and removes duplicate, short and date-range plays", async () => {
+  listening = await import("../listening/repo");
+  await fresh`DELETE FROM scrobbles WHERE user_id = 1`;
+  await fresh`INSERT INTO users (id, username, username_norm, email, password_hash, registered_at)
+    VALUES (2, 'cleaner', 'cleaner', 'cleaner@example.invalid', '', 0)`;
+  await fresh`INSERT INTO tracks (id, artist_id, album_id, title, title_norm, duration, created_at)
+    VALUES (3, 1, 1, 'Interlude', 'interlude', 20, 0)`;
+  await fresh`INSERT INTO scrobbles (id, user_id, track_id, artist_id, album_id, played_at) VALUES
+    (20001, 1, 1, 1, 1, 2000),
+    (20002, 1, 1, 1, 1, 2010),
+    (20003, 1, 1, 1, 1, 2200),
+    (20004, 1, 1, 1, 1, 2030),
+    (20005, 1, 3, 1, 1, 2100),
+    (20006, 2, 1, 1, 1, 2010)`;
+
+  expect(await listening.cleanupPreview(1, "duplicates")).toEqual({
+    count: 2,
+    examples: [
+      { id: 20004, track: "Original", artist: "Lead", playedAt: 2030 },
+      { id: 20002, track: "Original", artist: "Lead", playedAt: 2010 },
+    ],
+  });
+  expect(await listening.deleteCleanupScrobbles(1, "duplicates")).toBe(2);
+  expect(await listening.cleanupPreview(1, "duplicates")).toEqual({ count: 0, examples: [] });
+  expect([...(await fresh`SELECT id FROM scrobbles WHERE user_id = 1 ORDER BY id`)]).toEqual([
+    { id: 20001 },
+    { id: 20003 },
+    { id: 20005 },
+  ]);
+
+  expect(await listening.cleanupPreview(1, "short")).toEqual({
+    count: 1,
+    examples: [{ id: 20005, track: "Interlude", artist: "Lead", playedAt: 2100 }],
+  });
+  expect(await listening.deleteCleanupScrobbles(1, "short")).toBe(1);
+
+  expect(await listening.cleanupPreview(1, "range", { from: 1990, to: 2200 })).toEqual({
+    count: 1,
+    examples: [{ id: 20001, track: "Original", artist: "Lead", playedAt: 2000 }],
+  });
+  expect(await listening.deleteCleanupScrobbles(1, "range", { from: 1990, to: 2200 })).toBe(1);
+  expect(await listening.cleanupPreview(1, "range", { from: 1990, to: 2200 })).toEqual({
+    count: 0,
+    examples: [],
+  });
+
+  await fresh`INSERT INTO scrobbles (id, user_id, track_id, artist_id, album_id, played_at)
+    SELECT 30000 + n, 1, 3, 1, 1, 30000 + n FROM generate_series(1, 1001) AS n`;
+  expect(await listening.deleteCleanupScrobbles(1, "range", { from: 30000, to: 40000 })).toBe(1001);
+
+  expect([...(await fresh`SELECT id FROM scrobbles WHERE user_id = 1 ORDER BY id`)]).toEqual([{ id: 20003 }]);
+  expect([...(await fresh`SELECT id FROM scrobbles WHERE user_id = 2`)]).toEqual([{ id: 20006 }]);
+
+  await fresh`DELETE FROM scrobbles WHERE user_id IN (1, 2)`;
+  await fresh`DELETE FROM users WHERE id = 2`;
+  await fresh`DELETE FROM tracks WHERE id = 3`;
+});
+
 integration("people's latest tracks follow scrobble changes and current privacy", async () => {
   const { lastTracks } = await import("../users/repo");
   await fresh`INSERT INTO users (id, username, username_norm, email, password_hash, registered_at)
