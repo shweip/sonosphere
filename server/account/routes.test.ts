@@ -68,6 +68,9 @@ const state = {
   listened: [] as string[],
   profiles: [] as number[],
   clears: [] as unknown[],
+  cleanup: [] as { userId: number; kind: string; range?: unknown }[],
+  cleanupDeletes: [] as { userId: number; kind: string; range?: unknown }[],
+  cleanupPreview: { count: 0, examples: [] } as { count: number; examples: unknown[] },
   exportBatches: [] as Record<string, unknown>[][],
   exported: [] as string[],
 };
@@ -168,6 +171,14 @@ mock.module("../listening/repo", () => ({
     if (audit) await audit({}, 12);
     return 12;
   },
+  cleanupPreview: async (userId: number, kind: string, range?: unknown) => {
+    state.cleanup.push({ userId, kind, range });
+    return state.cleanupPreview;
+  },
+  deleteCleanupScrobbles: async (userId: number, kind: string, range?: unknown) => {
+    state.cleanupDeletes.push({ userId, kind, range });
+    return 5;
+  },
   exportLoved: async function* () {
     state.exported.push("loved");
     for (const batch of state.exportBatches) yield batch;
@@ -245,6 +256,9 @@ beforeEach(() => {
   state.listened = [];
   state.profiles = [];
   state.clears = [];
+  state.cleanup = [];
+  state.cleanupDeletes = [];
+  state.cleanupPreview = { count: 0, examples: [] };
   state.exportBatches = [];
   state.exported = [];
 });
@@ -515,6 +529,37 @@ test("an admin acting as a member clears history without their password and leav
       data: { deleted: 12 },
     }),
   ]);
+});
+
+test("cleanup previews duplicates and removes the matching plays", async () => {
+  state.cleanupPreview = { count: 3, examples: [{ id: 9, track: "Song", artist: "Artist", playedAt: 1 }] };
+  const preview = await request("/api/me/cleanup?kind=duplicates");
+  expect(await preview.json()).toEqual(state.cleanupPreview);
+  expect(state.cleanup).toEqual([{ userId: 7, kind: "duplicates", range: undefined }]);
+  expect(state.cleanupDeletes).toEqual([]);
+
+  const removed = await request("/api/me/cleanup", "POST", { kind: "duplicates" });
+  expect(await removed.json()).toEqual({ deleted: 5, receipt: null });
+  expect(state.cleanupDeletes).toEqual([{ userId: 7, kind: "duplicates", range: undefined }]);
+  expect(state.listened).toEqual(["7:scrobbles"]);
+});
+
+test("cleanup ranges use inclusive dates and refuse missing or reversed ones", async () => {
+  await request("/api/me/cleanup?kind=range&from=2024-01-01&to=2024-01-31");
+  expect(state.cleanup).toEqual([{ userId: 7, kind: "range", range: { from: 1704067200, to: 1706745600 } }]);
+
+  expect((await request("/api/me/cleanup?kind=range&from=2024-01-01")).status).toBe(400);
+  expect((await request("/api/me/cleanup?kind=range&from=2024-02-01&to=2024-01-01")).status).toBe(400);
+  expect((await request("/api/me/cleanup?kind=everything")).status).toBe(400);
+  expect(state.cleanup).toHaveLength(1);
+});
+
+test("cleanup asks for a real account owner", async () => {
+  state.user = member;
+  state.actor = admin;
+  expect((await request("/api/me/cleanup?kind=duplicates")).status).toBe(403);
+  expect((await request("/api/me/cleanup", "POST", { kind: "duplicates" })).status).toBe(403);
+  expect(state.cleanupDeletes).toEqual([]);
 });
 
 test("account archives require the signed-in account owner", async () => {

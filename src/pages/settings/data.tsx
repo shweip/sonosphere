@@ -5,6 +5,7 @@ import { t, tx } from "../../i18n";
 import { Section, useAction } from "../../ui/base";
 import { Username } from "../../ui/username";
 import type { ScrobblesCleared } from "../../../shared/account";
+import { CleanupSettings } from "./cleanup";
 import { ConfirmField } from "./shared";
 
 function ScrobbleExport() {
@@ -119,6 +120,7 @@ export function DataSettings() {
           </Button>
         </Section>
       )}
+      {me && !me.impersonating && <CleanupSettings />}
       <Section title={t("settings.clearHistory")}>
         <form className="form" onSubmit={submit}>
           <p>{me?.impersonating ? t("settings.clearHintAs", { name: me.username }) : t("settings.clearHint")}</p>

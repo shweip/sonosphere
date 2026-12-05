@@ -32,6 +32,7 @@ test("offers history import and every export format", () => {
     t("settings.exportScrobbles"),
     t("settings.exportLoved"),
     t("settings.exportAccountArchive"),
+    t("settings.cleanup"),
     t("settings.clearHistory"),
   ]);
   expect($("a[href='/import']").text()).toBe(t("settings.importHistory"));
@@ -68,6 +69,7 @@ test("warns that an impersonated account is being cleared", () => {
   expect($("input[type=password]").length).toBe(0);
   expect($("body").text()).toContain("target");
   expect($("a[href='/api/me/archive']").length).toBe(0);
+  expect($("body").text()).not.toContain(t("settings.cleanup"));
   expect(
     $("button")
       .filter((_, el) => $(el).text().includes(t("settings.deleteAllScrobbles")))
