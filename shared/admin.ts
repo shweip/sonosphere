@@ -315,6 +315,7 @@ export type DeployHistory = {
     | {
         id: number;
         sha: string;
+        author: string | null;
         title: string;
         started: string;
         status: string;

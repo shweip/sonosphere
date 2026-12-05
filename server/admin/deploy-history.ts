@@ -5,6 +5,7 @@ const actions = "https://api.github.com/repos/sonosphere-fm/sonosphere/actions";
 type Run = {
   id: number;
   head_sha: string;
+  head_commit?: { author?: { name?: string | null } | null } | null;
   display_title: string;
   created_at: string;
   status: string;
@@ -35,6 +36,7 @@ async function loadRuns(): Promise<DeployHistory["runs"]> {
       return {
         id: run.id,
         sha: run.head_sha,
+        author: run.head_commit?.author?.name?.trim() || null,
         title: run.display_title,
         started: run.created_at,
         status: run.conclusion ?? run.status,

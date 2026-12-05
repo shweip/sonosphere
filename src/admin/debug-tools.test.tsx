@@ -26,6 +26,7 @@ mock.module("../lib", () => ({
             {
               id: 10,
               sha: "12345678",
+              author: "Sonia Example",
               title: "New release",
               started: "2026-12-03T12:00:00Z",
               status: "failure",
@@ -108,6 +109,8 @@ test("renders database sessions and statement statistics", () => {
   expect(paths).toEqual(["/admin/database-activity", "/admin/deploy-history", "/admin/relay-mirrors?page=1"]);
   expect($("h3").text()).toContain("ListenBrainz mirrors");
   expect($("h2").first().text()).toBe("Debug tools");
+  expect($("article").text()).toContain("By Sonia Example");
+  expect($("article details:not([open]) summary").text()).toBe("CI jobs (3)");
   expect($("article a[href$='/job/12']").parent().text()).toBe("buildsuccess");
   expect($("article a[href$='/job/13']").parent().text()).toBe("reportskipped");
   expect($("a[href$='/runs/10/job/11']").text()).toBe("database-load");

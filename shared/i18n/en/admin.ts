@@ -113,6 +113,8 @@ export default {
   deployHistoryHint:
     "Recent publish runs on main. A successful publish does not confirm that the release was deployed.",
   deployOpenRun: "Open run on GitHub",
+  deployCommitAuthor: "By {author}",
+  deployJobs: "CI jobs ({count})",
   deployJobsUnavailable: "Job details are unavailable.",
   deployNoRuns: "No recent publish runs.",
   deployRunsUnavailable: "Could not load publish history from GitHub.",

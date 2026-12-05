@@ -148,31 +148,37 @@ export function DebugTools() {
                           <strong>{run.title}</strong> <Badge>{run.status}</Badge>
                           <div className="muted small">
                             {run.sha.slice(0, 8)} · {dateTime(Date.parse(run.started) / 1000)}
+                            {run.author && <> · {t("admin.deployCommitAuthor", { author: run.author })}</>}
                           </div>
                         </div>
                         <a href={url}>{t("admin.deployOpenRun")}</a>
                       </div>
                       {run.jobs?.length ? (
-                        <ul className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-2">
-                          {run.jobs.map((job) => (
-                            <li
-                              key={job.id}
-                              className={`border-s-4 px-3 py-2 wrap-anywhere ${JOB_TONE[job.status] ?? "border-site-muted bg-site-panel"}`}
-                            >
-                              <a className="font-semibold" href={`${url}/job/${job.id}`}>
-                                {job.name}
-                              </a>
-                              <div className="muted small">{job.status}</div>
-                              {job.failedSteps.length > 0 && (
-                                <ul className="mt-1 list-disc ps-4 text-sm">
-                                  {job.failedSteps.map((step, i) => (
-                                    <li key={`${i}-${step}`}>{step}</li>
-                                  ))}
-                                </ul>
-                              )}
-                            </li>
-                          ))}
-                        </ul>
+                        <details>
+                          <summary className="cursor-pointer">
+                            {t("admin.deployJobs", { count: run.jobs.length })}
+                          </summary>
+                          <ul className="mt-2 grid grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-2">
+                            {run.jobs.map((job) => (
+                              <li
+                                key={job.id}
+                                className={`border-s-4 px-3 py-2 wrap-anywhere ${JOB_TONE[job.status] ?? "border-site-muted bg-site-panel"}`}
+                              >
+                                <a className="font-semibold" href={`${url}/job/${job.id}`}>
+                                  {job.name}
+                                </a>
+                                <div className="muted small">{job.status}</div>
+                                {job.failedSteps.length > 0 && (
+                                  <ul className="mt-1 list-disc ps-4 text-sm">
+                                    {job.failedSteps.map((step, i) => (
+                                      <li key={`${i}-${step}`}>{step}</li>
+                                    ))}
+                                  </ul>
+                                )}
+                              </li>
+                            ))}
+                          </ul>
+                        </details>
                       ) : (
                         <p className="muted small">{t("admin.deployJobsUnavailable")}</p>
                       )}
