@@ -91,3 +91,15 @@ test("notify persists the notification without waiting for enrichment or mail", 
   expect(result).toBe("sent");
   expect(state.queries.some((sql) => sql.startsWith('insert into "notifications"'))).toBe(true);
 });
+
+test("message notices start read so a message only counts on the messages badge", async () => {
+  const readOf = async (type: string) => {
+    state.queries.length = 0;
+    state.params.length = 0;
+    await notify(7, type, 8, {}, true);
+    const insert = state.queries.findIndex((sql) => sql.startsWith('insert into "notifications"'));
+    return state.params[insert]!.find((value) => typeof value === "boolean");
+  };
+  expect(await readOf("message")).toBe(true);
+  expect(await readOf("follow")).toBe(false);
+});

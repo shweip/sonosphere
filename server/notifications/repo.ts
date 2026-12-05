@@ -34,7 +34,8 @@ export async function notify(
   }
   const [added] = await db
     .insert(notifications)
-    .values({ userId, type, actorId, ownerId, data: JSON.stringify(data), createdAt: now() })
+    // Messages have their own unread badge, so their inbox notice starts read instead of counting twice.
+    .values({ userId, type, actorId, ownerId, data: JSON.stringify(data), read: type === "message", createdAt: now() })
     .returning();
   if (!added) throw new Error("The notification was not stored");
   publishNotice(added);
