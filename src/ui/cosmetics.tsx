@@ -705,7 +705,7 @@ function watchOffscreen(el: Element) {
   io.observe(el);
   return () => io?.unobserve(el);
 }
-if (typeof document !== "undefined") {
+if (typeof window !== "undefined" && typeof document !== "undefined" && typeof document.hasFocus === "function") {
   const syncFocus = () => {
     document.documentElement.toggleAttribute("data-cos-hidden", document.hidden || !document.hasFocus());
   };
