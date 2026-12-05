@@ -8,10 +8,17 @@ import { auditRows } from "../site/repo";
 import { audit } from "../site/audit";
 import { activity, newestUsers, totals } from "./dashboard.repo";
 import { mailStats } from "../mail/routes";
+import { deployHistory } from "./deploy-history";
 import type { Dashboard, DatabaseActivity, DatabaseQueryStats, DatabaseSnapshot, Ok } from "../../shared/admin";
 
 export const router = new Router({ jsonOnly: true });
 const DAY = 86400;
+
+router.get("/api/admin/deploy-history", async (c) => {
+  owner(c);
+  adminOnly(c, "database.manage");
+  return deployHistory();
+});
 
 router.post<Ok>("/api/admin/database-restart", async (c) => {
   owner(c);

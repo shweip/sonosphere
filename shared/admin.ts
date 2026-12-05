@@ -309,3 +309,17 @@ type DmFlag = {
 };
 export type DmFlagList = { items: DmFlag[]; total: number; open: number; canRead: boolean } & Paged;
 import type { UserAppearance } from "./username-fonts";
+
+export type DeployHistory = {
+  current: string | null;
+  runs:
+    | {
+        id: number;
+        sha: string;
+        title: string;
+        started: string;
+        status: string;
+        jobs: { id: number; name: string; status: string; failedSteps: string[] }[] | null;
+      }[]
+    | null;
+};

@@ -1,7 +1,7 @@
 import { useState } from "react";
-import type { DatabaseActivity, DatabaseQueryStats, DatabaseSnapshot } from "../../shared/admin";
+import type { DatabaseActivity, DatabaseQueryStats, DatabaseSnapshot, DeployHistory } from "../../shared/admin";
 import { Button } from "../kit";
-import { api, num, useApi, useTitle } from "../lib";
+import { api, dateTime, num, useApi, useTitle } from "../lib";
 import { Async, Empty, Section } from "../ui/base";
 import { t } from "./i18n";
 import { Badge, SCROLL, TABLE, useFlash } from "./common";
@@ -109,17 +109,70 @@ function Statements({ rows }: { rows: DatabaseQueryStats[] }) {
 
 export function DebugTools() {
   const q = useApi<DatabaseSnapshot>("/admin/database-activity");
+  const deploys = useApi<DeployHistory>("/admin/deploy-history");
   const restart = useFlash();
   const [restarting, setRestarting] = useState(false);
   const title = t("admin.navDebugTools");
   useTitle(title);
   const refresh = (
-    <Button kind="btn ghost small" type="button" onClick={q.reload}>
+    <Button
+      kind="btn ghost small"
+      type="button"
+      onClick={() => {
+        q.reload();
+        deploys.reload();
+      }}
+    >
       {t("admin.databaseRefresh")}
     </Button>
   );
   return (
     <Section title={title} aside={refresh}>
+      <Section sub title={t("admin.deployHistory")}>
+        <Async q={deploys}>
+          {({ current, runs }) => (
+            <>
+              <p>
+                {t("admin.deployCurrent")}: {current ? <code>{current}</code> : t("admin.databaseUnknown")}
+              </p>
+              <p className="muted small">{t("admin.deployHistoryHint")}</p>
+              {runs?.length ? (
+                runs.map((run) => {
+                  const url = `https://github.com/sonosphere-fm/sonosphere/actions/runs/${run.id}`;
+                  return (
+                    <details key={run.id}>
+                      <summary>
+                        {run.title} · {run.sha.slice(0, 8)} · {run.status} · {dateTime(Date.parse(run.started) / 1000)}
+                      </summary>
+                      <a href={url}>{t("admin.deployOpenRun")}</a>
+                      {run.jobs?.length ? (
+                        <ul>
+                          {run.jobs.map((job) => (
+                            <li key={job.id}>
+                              <a href={`${url}/job/${job.id}`}>{job.name}</a>: {job.status}
+                              {job.failedSteps.length > 0 && (
+                                <ul>
+                                  {job.failedSteps.map((step, i) => (
+                                    <li key={`${i}-${step}`}>{step}</li>
+                                  ))}
+                                </ul>
+                              )}
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p>{t("admin.deployJobsUnavailable")}</p>
+                      )}
+                    </details>
+                  );
+                })
+              ) : (
+                <Empty>{t(runs ? "admin.deployNoRuns" : "admin.deployRunsUnavailable")}</Empty>
+              )}
+            </>
+          )}
+        </Async>
+      </Section>
       <Async q={q}>
         {({ computeQueryId, sessions, statements, statsSince }) => (
           <>
