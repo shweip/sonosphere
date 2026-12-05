@@ -10361,17 +10361,25 @@ html[data-profile-shell="custom"] :focus-visible {
 
 @layer components {
   .not-found {
-    display: flex;
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
     align-items: center;
-    gap: 14px;
-    max-width: 520px;
+    gap: clamp(24px, 6vw, 80px);
+    max-width: 880px;
     padding-top: 72px;
     padding-bottom: 96px;
-    text-align: center;
+  }
+  .not-found-illustration,
+  .not-found-content {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .not-found-illustration {
+    align-items: center;
   }
   .not-found .mascot {
-    width: 140px;
+    width: 180px;
   }
   .not-found-code {
     font-size: 120px;
@@ -10393,11 +10401,14 @@ html[data-profile-shell="custom"] :focus-visible {
     display: flex;
     gap: 10px;
     flex-wrap: wrap;
-    justify-content: center;
   }
   @media (max-width: 560px) {
     .not-found {
+      grid-template-columns: minmax(0, 1fr);
       padding-top: 40px;
+    }
+    .not-found .mascot {
+      width: 140px;
     }
     .not-found-code {
       font-size: 88px;

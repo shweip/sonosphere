@@ -16,27 +16,29 @@ export const NotFound = memo(function NotFound() {
   };
   return (
     <div className="wrap page not-found">
-      <img className="mascot" src={sonia} alt="" width={400} height={519} />
-      <p className="not-found-code font-site-display" aria-hidden="true">
-        404
-      </p>
-      <h1 className="font-site-display">{t("common.pageNotFound")}</h1>
-      <p className="text-site-muted">{t("common.notFoundBody")}</p>
-      <form onSubmit={search} role="search">
-        <SearchField
-          value={q}
-          onChange={setQ}
-          placeholder={t("common.searchMusicPlaceholder")}
-          label={t("common.searchMusic")}
-        />
-      </form>
-      <div className="not-found-links">
-        <Button kind="btn" href="/">
-          {t("common.navHome")}
-        </Button>
-        <Button kind="btn ghost" href="/charts">
-          {t("common.navCharts")}
-        </Button>
+      <div className="not-found-illustration" aria-hidden="true">
+        <img className="mascot" src={sonia} alt="" width={400} height={519} />
+        <p className="not-found-code font-site-display">404</p>
+      </div>
+      <div className="not-found-content">
+        <h1 className="font-site-display">{t("common.pageNotFound")}</h1>
+        <p className="text-site-muted">{t("common.notFoundBody")}</p>
+        <form onSubmit={search} role="search">
+          <SearchField
+            value={q}
+            onChange={setQ}
+            placeholder={t("common.searchMusicPlaceholder")}
+            label={t("common.searchMusic")}
+          />
+        </form>
+        <div className="not-found-links">
+          <Button kind="btn" href="/">
+            {t("common.navHome")}
+          </Button>
+          <Button kind="btn ghost" href="/charts">
+            {t("common.navCharts")}
+          </Button>
+        </div>
       </div>
     </div>
   );
